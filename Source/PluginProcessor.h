@@ -5,6 +5,13 @@
 #include <vector>
 #include <random>
 
+bool isBusesLayoutSupported (const BusesLayout& layouts) const override
+    {
+        if (layouts.getMainOutputChannelSet() != juce::AudioChannelSet::mono()
+         && layouts.getMainOutputChannelSet() != juce::AudioChannelSet::stereo())
+            return false;
+        return true;
+    }
 struct LoopDeck
 {
     juce::AudioBuffer<float> buffer;
