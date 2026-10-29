@@ -3,29 +3,50 @@ name: Build KOLOSS VST3
 on:
   push:
     branches: [ main, master ]
-  pull_request:
-    branches: [ main, master ]
+  workflow_dispatch:
 
 jobs:
   build-mac:
-    runs-on: macos-latest
+    runs-on: macos-13
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
         with:
           submodules: recursive
 
-      - name: Install Dependencies (CMake & Ninja)
+      - name: Install Dependencies
         run: brew install cmake ninja
 
-      - name: Configure CMake
-        run: cmake -B build -G "Ninja" -DCMAKE_BUILD_TYPE=Release
+      - name: Configure CMake (Universal x86_64 + arm64)
+        run: |
+          cmake -B build -G "Ninja" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_OSX_ARCHITECTURES="x86_64;arm64" \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET="10.13"
 
       - name: Build VST3
         run: cmake --build build --config Release
 
-      - name: Upload VST3 Artifact
+      - name: Prepare Package
+        run: |
+          mkdir -p package/KOLOSS
+          cp -R build/KOLOSS_artefacts/Release/VST3/KOLOSS.vst3 package/KOLOSS/ || cp -R build/KOLOSS_artefacts/VST3/KOLOSS.vst3 package/KOLOSS/
+          
+          cat << 'EOF' > package/KOLOSS/installera.command
+          #!/bin/bash
+          cd "$(dirname "$0")"
+          TARGET="$HOME/Library/Audio/Plug-Ins/VST3"
+          mkdir -p "$TARGET"
+          echo "Tar bort karantän..."
+          xattr -cr KOLOSS.vst3 2>/dev/null || true
+          rm -rf "$TARGET/KOLOSS.vst3"
+          cp -R KOLOSS.vst3 "$TARGET/"
+          echo "KOLOSS installerad i $TARGET"
+          EOF
+          chmod +x package/KOLOSS/installera.command
+
+      - name: Upload Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: KOLOSS-macOS-VST3
-          path: build/**/*.vst3
+          name: KOLOSS-macOS-Installer
+          path: package/KOLOSS
