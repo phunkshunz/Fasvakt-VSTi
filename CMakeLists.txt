@@ -13,6 +13,11 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(JUCE)
 
+# Linux: bygg även LV2
+set(PHZ_EXTRA_FORMATS "")
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    set(PHZ_EXTRA_FORMATS LV2)
+endif()
 juce_add_plugin(KOLOSS
     COMPANY_NAME "KOLOSS"
     BUNDLE_ID com.koloss.vst3
@@ -24,7 +29,8 @@ juce_add_plugin(KOLOSS
     COPY_PLUGIN_AFTER_BUILD FALSE
     PLUGIN_MANUFACTURER_CODE Kols
     PLUGIN_CODE Klss
-    FORMATS VST3 Standalone
+    LV2URI "https://phunkshunz.github.io/lv2/KOLOSS"
+    FORMATS VST3 Standalone ${PHZ_EXTRA_FORMATS}
     PRODUCT_NAME "KOLOSS"
 )
 
