@@ -5,13 +5,6 @@
 #include <vector>
 #include <random>
 
-bool isBusesLayoutSupported (const BusesLayout& layouts) const override
-    {
-        if (layouts.getMainOutputChannelSet() != juce::AudioChannelSet::mono()
-         && layouts.getMainOutputChannelSet() != juce::AudioChannelSet::stereo())
-            return false;
-        return true;
-    }
 struct LoopDeck
 {
     juce::AudioBuffer<float> buffer;
@@ -36,6 +29,13 @@ public:
 
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return true; }
+    bool isBusesLayoutSupported (const BusesLayout& layouts) const override
+    {
+        if (layouts.getMainOutputChannelSet() != juce::AudioChannelSet::mono()
+         && layouts.getMainOutputChannelSet() != juce::AudioChannelSet::stereo())
+            return false;
+        return true;
+    }
 
     const juce::String getName() const override { return "KOLOSS"; }
     bool acceptsMidi() const override { return true; }
