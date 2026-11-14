@@ -4,7 +4,7 @@ using namespace juce;
 
 namespace
 {
-constexpr int W = 300, H = 580;
+constexpr int W = 300, H = 600;
 String U (const char* s) { return sprak::tr (String::fromUTF8 (s)); }
 }
 
@@ -273,6 +273,7 @@ void FasvaktPanel::resized()
     next.setBounds (foot.removeFromRight (44));
     namn.setBounds (foot);
 
+    skopArea = r.removeFromTop (40).reduced (14, 0).withTrimmedTop (6);
     knobArea = r.removeFromTop (178);
     knob.setBounds (knobArea.withSizeKeepingCentre (172, 172));
     readArea = r.removeFromTop (26).reduced (14, 0);
@@ -368,6 +369,7 @@ void FasvaktPanel::paint (Graphics& g)
     }
 
     mini::paintLabels (g, minis, 4);
+    skop::paint (g, skopArea, proc.skop, true);
 
     // de små reglagen: namn till vänster, värde till höger
     auto rad = [&g] (Rectangle<int> r, const String& namnText, const String& varde)
