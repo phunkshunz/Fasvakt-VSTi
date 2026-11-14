@@ -1,60 +1,73 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(KOLOSS VERSION 0.1.0)
+project(FASVAKT VERSION 1.0.0)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-include(FetchContent)
-FetchContent_Declare(
-    JUCE
-    GIT_REPOSITORY https://github.com/juce-framework/JUCE.git
-    GIT_TAG 8.0.3
-)
-FetchContent_MakeAvailable(JUCE)
+# JUCE hämtas automatiskt vid bygget (eller från JUCE_DIR om den finns lokalt)
+if(DEFINED JUCE_DIR AND EXISTS "${JUCE_DIR}/CMakeLists.txt")
+    add_subdirectory(${JUCE_DIR} juce)
+else()
+    include(FetchContent)
+    FetchContent_Declare(
+        JUCE
+        GIT_REPOSITORY https://github.com/juce-framework/JUCE.git
+        GIT_TAG 8.0.4
+        GIT_SHALLOW ON)
+    FetchContent_MakeAvailable(JUCE)
+endif()
 
-# Linux: bygg även LV2
+# FASVAKT är en ljudeffekt (fasrättning av bas mot kick). Linux: bygg även LV2
 set(PHZ_EXTRA_FORMATS "")
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     set(PHZ_EXTRA_FORMATS LV2)
 endif()
-juce_add_plugin(KOLOSS
-    COMPANY_NAME "KOLOSS"
-    BUNDLE_ID com.koloss.vst3
-    IS_SYNTH TRUE
-    NEEDS_MIDI_INPUT TRUE
+juce_add_plugin(Fasvakt
+    COMPANY_NAME "Phunkshunz AUDIO"
+    PRODUCT_NAME "FASVAKT"
+    BUNDLE_ID "com.phunkshunz.fasvakt"
+    PLUGIN_MANUFACTURER_CODE Phnk
+    PLUGIN_CODE Fsvk
+    IS_SYNTH FALSE
+    NEEDS_MIDI_INPUT FALSE
     NEEDS_MIDI_OUTPUT FALSE
     IS_MIDI_EFFECT FALSE
     EDITOR_WANTS_KEYBOARD_FOCUS FALSE
     COPY_PLUGIN_AFTER_BUILD FALSE
-    PLUGIN_MANUFACTURER_CODE Kols
-    PLUGIN_CODE Klss
-    LV2URI "https://phunkshunz.github.io/lv2/KOLOSS"
-    FORMATS VST3 Standalone ${PHZ_EXTRA_FORMATS}
-    PRODUCT_NAME "KOLOSS"
-)
+    VST3_CATEGORIES Fx Tools
+    AU_MAIN_TYPE kAudioUnitType_Effect
+    LV2URI "https://phunkshunz.github.io/lv2/Fasvakt"
+    FORMATS VST3 AU ${PHZ_EXTRA_FORMATS})
 
-target_sources(KOLOSS
+target_sources(Fasvakt
     PRIVATE
-        Source/PluginProcessor.cpp
-        Source/PluginProcessor.h
-        Source/PluginEditor.cpp
-        Source/PluginEditor.h
-)
+        src/PluginProcessor.cpp
+        src/PluginEditor.cpp)
 
-target_compile_definitions(KOLOSS
+target_compile_definitions(Fasvakt
     PUBLIC
         JUCE_WEB_BROWSER=0
         JUCE_USE_CURL=0
         JUCE_VST3_CAN_REPLACE_VST2=0
-)
+        JUCE_DISPLAY_SPLASH_SCREEN=0)
 
-target_link_libraries(KOLOSS
+# Inbyggda typsnitt: IBM Plex Sans Condensed + Plex Mono (SIL Open Font License, se fonts/OFL.txt)
+file(GLOB MH_FONTS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/fonts/*.ttf)
+juce_add_binary_data(FasvaktData SOURCES ${MH_FONTS})
+set_target_properties(FasvaktData PROPERTIES POSITION_INDEPENDENT_CODE TRUE)
+
+target_link_libraries(Fasvakt
     PRIVATE
+        FasvaktData
         juce::juce_audio_utils
-        juce::juce_dsp
     PUBLIC
         juce::juce_recommended_config_flags
         juce::juce_recommended_lto_flags
-        juce::juce_recommended_warning_flags
-)
+        juce::juce_recommended_warning_flags)
+
+# Linux: inget ljudkort och inga X-tillägg behövs för en plugin
+if(UNIX AND NOT APPLE AND TARGET Fasvakt)
+    target_compile_definitions(Fasvakt PUBLIC JUCE_ALSA=0 JUCE_JACK=0
+        JUCE_USE_XRANDR=0 JUCE_USE_XINERAMA=0 JUCE_USE_XCURSOR=0 JUCE_USE_XRENDER=0 JUCE_USE_XSHM=0)
+endif()

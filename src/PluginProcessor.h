@@ -1,0 +1,55 @@
+#pragma once
+
+#include <juce_audio_utils/juce_audio_utils.h>
+#include "Presets.h"
+
+// FASVAKT · one knob som får kick och bas att dra åt samma håll (MASKINHALLEN / Phunkshunz AUDIO)
+class FasvaktProcessor : public juce::AudioProcessor
+{
+public:
+    FasvaktProcessor();
+    ~FasvaktProcessor() override = default;
+
+    void prepareToPlay (double sampleRate, int samplesPerBlock) override;
+    void releaseResources() override {}
+    bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
+    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+
+    juce::AudioProcessorEditor* createEditor() override;
+    bool hasEditor() const override { return true; }
+
+    const juce::String getName() const override { return "FASVAKT"; }
+    bool acceptsMidi() const override { return false; }
+    bool producesMidi() const override { return false; }
+    bool isMidiEffect() const override { return false; }
+    double getTailLengthSeconds() const override { return 0.0; }
+
+    int getNumPrograms() override { return fas::kNumPresets; }
+    int getCurrentProgram() override { return preset.load(); }
+    void setCurrentProgram (int index) override;
+    const juce::String getProgramName (int index) override;
+    void changeProgramName (int, const juce::String&) override {}
+
+    void getStateInformation (juce::MemoryBlock& destData) override;
+    void setStateInformation (const void* data, int sizeInBytes) override;
+
+    // NOLLA: glöm det som mätts och börja lyssna om
+    void nolla() { nollaFlag.store (true); }
+
+    juce::AudioProcessorValueTreeState apvts;
+    fas::Meters meters;
+    std::atomic<int> preset { 0 };
+    std::atomic<bool> sidechainOn { false };   // är sidechain-ingången inkopplad i DAW:en?
+
+private:
+    static juce::AudioProcessorValueTreeState::ParameterLayout layout();
+    void setParam (const char* id, float value);
+
+    fas::Engine engine;
+    std::vector<float> bufL, bufR;
+    std::atomic<bool> nollaFlag { false };
+    std::atomic<float>* pLas {}; std::atomic<float>* pOmrade {}; std::atomic<float>* pTroghet {};
+    std::atomic<float>* pUt {}; std::atomic<float>* pFrys {};
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (FasvaktProcessor)
+};

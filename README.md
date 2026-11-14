@@ -1,43 +1,21 @@
-cmake_minimum_required(VERSION 3.22)
+# FASVAKT
 
-project(KOLOSS VERSION 0.1.0)
+MASKINHALLEN · ONE KNOB. FASVAKT ligger på basen och lyssnar på kicken via sidechain. Den mäter hur kickens och basens botten drar mot varandra och rättar basen så att de drar åt samma håll.
 
-# Hämta JUCE direkt från officiella källan
-include(FetchContent)
-FetchContent_Declare(
-    JUCE
-    GIT_REPOSITORY https://github.com/juce-framework/JUCE.git
-    GIT_TAG 8.0.0 # Eller den stabila version du föredrar
-)
-FetchContent_MakeAvailable(JUCE)
+- **Ratten (LÅS):** hur långt vakten får gå. Först MONO och VÄNDER (polaritet), sedan FLYTTAR den basen upp till 12 ms.
+- **Avläsning:** BOTTEN visar ungefär hur många dB botten som vunnits, FLYTT hur många ms basen är fördröjd.
+- **Områden:** SUB (under 90 Hz), BAS (under 160 Hz), BRED (upp till 300 Hz).
+- **TRÖG / UT / FRYS / NOLLA** under områdena.
+- 12 presets. SV | EN-knapp, gemensam för alla MASKINHALLEN-maskiner.
 
-juce_add_plugin(KOLOSS
-    COMPANY_NAME "KOLOSS"
-    BUNDLE_ID com.koloss.vst3
-    PLUGIN_NAME "KOLOSS"
-    PLUGIN_CODE Kols
-    FORMATS VST3
-    PRODUCT_NAME "KOLOSS"
-)
+Kräver att kicken skickas till pluggens sidechain-ingång. Utan kick gör den bara mono-delen.
 
-target_sources(KOLOSS
-    PRIVATE
-        # Här lägger vi till våra C++ filer sen
-        Source/PluginProcessor.cpp
-        Source/PluginProcessor.h
-)
+Det här repot hette tidigare koloss-VSTi. KOLOSS 0.1 finns kvar i historiken.
 
-target_compile_definitions(KOLOSS
-    PUBLIC
-        JUCE_WEB_BROWSER=0
-        JUCE_USE_CURL=0
-)
+## Bygga
 
-target_link_libraries(KOLOSS
-    PRIVATE
-        juce::juce_audio_utils
-        juce::juce_dsp
-    PUBLIC
-        juce::juce_recommended_config_flags
-        juce::juce_recommended_warning_flags
-)
+GitHub Actions bygger Mac (VST3 + AU), Windows (VST3) och Linux (VST3 + LV2) vid varje push till `main`.
+
+Motortestet körs utan JUCE:
+
+    g++ -std=c++17 -O2 -Isrc tests/engine_test.cpp -o engine_test && ./engine_test
