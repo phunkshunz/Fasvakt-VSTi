@@ -176,13 +176,15 @@ public:
                 yR = mid - sideOut;
             }
 
-            if (s.hor)
+            // det vaktade området efter rättningen: för HÖR BOTTEN och för rutan som visar ljudet
             {
-                // HÖR BOTTEN: bara det vaktade området, kicken och den rättade basen tillsammans
                 const float yM = 0.5f * (yL + yR);
                 hf[0] += lpC * (yM - hf[0]); hf[1] += lpC * (hf[0] - hf[1]);
-                yL = yR = kf[1] + hf[1];
             }
+            pkKick   = std::max (pkKick, std::abs (kf[1]));
+            pkAfter  = std::max (pkAfter, std::abs (kf[1] + hf[1]));
+            pkBefore = std::max (pkBefore, std::abs (kf[1] + bf[1]));
+            if (s.hor) yL = yR = kf[1] + hf[1];   // HÖR BOTTEN: bara kicken och den rättade basen i botten
             L[i] = yL * outG;
             R_[i] = yR * outG;
         }
@@ -205,6 +207,13 @@ public:
     }
 
     int lagSamples() const { return newD; }
+
+    // Topparna i det vaktade området sedan förra frågan: kicken, summan efter rättning, summan före.
+    void takePeaks (float& kick, float& after, float& before)
+    {
+        kick = pkKick; after = pkAfter; before = pkBefore;
+        pkKick = pkAfter = pkBefore = 0.0f;
+    }
     bool flipped() const { return newSign < 0.0f; }
 
 private:
@@ -254,6 +263,7 @@ private:
     float z1 = 0, z2 = 0, accK = 0, accB = 0, kickEnv = 0, kickPeak = 0;
     int curLag = 0, newLag = 0, curD = 0, newD = 0, extra = 0, pol = 0;
     float hf[2] {};
+    float pkKick = 0, pkAfter = 0, pkBefore = 0;
     float curSign = 1.0f, newSign = 1.0f, fade = 1.0f;
 };
 } // namespace fas

@@ -10,7 +10,7 @@
  #define FAS_HAS_FONTS 0
 #endif
 
-// FASVAKT · MASKINHALLEN ONE KNOB. Smal panel 300 x 580: en stor ratt (LÅS), en rad som visar hur mycket botten
+// FASVAKT · MASKINHALLEN ONE KNOB. Smal panel 300 x 600: en stor ratt (LÅS), en rad som visar hur mycket botten
 // som vunnits, lampor för vad vakten gör, tre områden, två små reglage och presets.
 namespace stil
 {
@@ -51,6 +51,7 @@ inline juce::Font mono (float size)
 } // namespace stil
 
 #include "Mini.h"
+#include "Skop.h"
 
 class FasLnF : public juce::LookAndFeel_V4
 {
@@ -90,7 +91,7 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> frysAtt, horAtt;
     float lGain = 0;
     int shownPreset = -1;
-    juce::Rectangle<int> knobArea, readArea, lampArea, utRow, miniArea;
+    juce::Rectangle<int> knobArea, readArea, lampArea, utRow, miniArea, skopArea;
     int seenPol = -1;
 };
 

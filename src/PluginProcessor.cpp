@@ -54,6 +54,7 @@ bool FasvaktProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 void FasvaktProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
     engine.prepare (sampleRate);
+    skop.prepare (sampleRate);
     bufL.assign ((size_t) jmax (16, samplesPerBlock), 0.0f);
     bufR.assign ((size_t) jmax (16, samplesPerBlock), 0.0f);
 }
@@ -101,6 +102,11 @@ void FasvaktProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer&)
     std::copy (main.getReadPointer (numCh > 1 ? 1 : 0), main.getReadPointer (numCh > 1 ? 1 : 0) + n, bufR.begin());
 
     engine.process (bufL.data(), bufR.data(), scL, scR, n, s, &meters);
+
+    // rutan som visar ljudet: grått = kickens botten, orange = kick + bas efter vakten, turkos = före vakten
+    float pk = 0.0f, pa = 0.0f, pb = 0.0f;
+    engine.takePeaks (pk, pa, pb);
+    skop.push (pk, pa, std::sqrt (jmin (1.0f, pb)), n);
 
     if (numCh > 1)
     {

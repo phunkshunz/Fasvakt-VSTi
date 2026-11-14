@@ -2,6 +2,7 @@
 
 #include <juce_audio_utils/juce_audio_utils.h>
 #include "Presets.h"
+#include "SkopData.h"
 
 // FASVAKT · one knob som får kick och bas att dra åt samma håll (MASKINHALLEN / Phunkshunz AUDIO)
 class FasvaktProcessor : public juce::AudioProcessor
@@ -38,6 +39,7 @@ public:
 
     juce::AudioProcessorValueTreeState apvts;
     fas::Meters meters;
+    skop::Data skop;   // rutan som visar ljudet
     std::atomic<int> preset { 0 };
     std::atomic<bool> sidechainOn { false };   // är sidechain-ingången inkopplad i DAW:en?
 
