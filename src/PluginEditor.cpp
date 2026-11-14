@@ -4,7 +4,7 @@ using namespace juce;
 
 namespace
 {
-constexpr int W = 300, H = 540;
+constexpr int W = 300, H = 580;
 String U (const char* s) { return sprak::tr (String::fromUTF8 (s)); }
 }
 
@@ -25,6 +25,7 @@ FasLnF::FasLnF()
 void FasLnF::drawRotarySlider (Graphics& g, int x, int y, int w, int h, float pos, float a0, float a1, Slider& s)
 {
     const auto area = Rectangle<float> ((float) x, (float) y, (float) w, (float) h);
+    if (s.getProperties().contains ("mini")) { mini::draw (g, area, pos, a0, a1, s); return; }
     const float size = jmin (area.getWidth(), area.getHeight());
     const auto c = area.getCentre();
     const float ringR = size * 0.5f - 8.0f;
@@ -131,18 +132,31 @@ FasvaktPanel::FasvaktPanel (FasvaktProcessor& p, std::function<void()> bytSprak)
     knobAtt = std::make_unique<AudioProcessorValueTreeState::SliderAttachment> (proc.apvts, "las", knob);
     knob.setDoubleClickReturnValue (true, 0.6);
 
-    for (auto* s : { &trog, &ut })
-    {
-        s->setSliderStyle (Slider::LinearHorizontal);
-        s->setTextBoxStyle (Slider::NoTextBox, false, 0, 0);
-        addAndMakeVisible (*s);
-    }
-    trog.setTooltip (U ("Hur länge vakten lyssnar innan den bestämmer sig. Kort följer snabbt, lång står stadigt."));
+    ut.setSliderStyle (Slider::LinearHorizontal);
+    ut.setTextBoxStyle (Slider::NoTextBox, false, 0, 0);
+    addAndMakeVisible (ut);
     ut.setTooltip (U ("Nivå ut."));
-    trogAtt = std::make_unique<AudioProcessorValueTreeState::SliderAttachment> (proc.apvts, "troghet", trog);
     utAtt  = std::make_unique<AudioProcessorValueTreeState::SliderAttachment> (proc.apvts, "ut", ut);
-    trog.setDoubleClickReturnValue (true, 1.5);
     ut.setDoubleClickReturnValue (true, 0.0);
+
+    // de små rattarna: gränserna för vad vakten får göra
+    mini::setup (minis[0], *this, proc.apvts, "monohz", "MONO", U ("Botten under den här frekvensen läggs i mitten. Längst ner är mono av."),
+                 [] (double v) { return v < 20.0 ? sprak::tr ("AV") : String (roundToInt (v)) + " Hz"; });
+    mini::setup (minis[1], *this, proc.apvts, "maxms", "MAX", U ("Så långt basen högst får flyttas när den stora ratten står i topp. 0 ger bara vändning."),
+                 [] (double v) { return String (v, 1) + " ms"; });
+    mini::setup (minis[2], *this, proc.apvts, "troghet", U ("TRÖG"), U ("Hur länge vakten lyssnar innan den bestämmer sig. Kort följer snabbt, lång står stadigt."),
+                 [] (double v) { return String (v, 1) + " s"; });
+    mini::setup (minis[3], *this, proc.apvts, "extra", "EXTRA", U ("Din egen finjustering ovanpå vaktens flytt. Vrid tills botten sitter."),
+                 [] (double v) { return "+" + String (v, 2) + " ms"; });
+
+    polKnapp.setTooltip (U ("AUTO: vakten väljer polaritet. NORMAL eller VÄND låser den."));
+    polKnapp.onClick = [this] { setPol ((jlimit (0, 2, roundToInt (proc.apvts.getRawParameterValue ("pol")->load())) + 1) % 3); };
+    addAndMakeVisible (polKnapp);
+    hor.setButtonText (U ("HÖR BOTTEN"));
+    hor.setClickingTogglesState (true);
+    hor.setTooltip (U ("Lyssna bara på det vaktade området, kick och rättad bas tillsammans. Slå av när du är klar."));
+    addAndMakeVisible (hor);
+    horAtt = std::make_unique<AudioProcessorValueTreeState::ButtonAttachment> (proc.apvts, "hor", hor);
 
     const char* namnen[3] = { "SUB", "BAS", "BRED" };
     const char* tipsen[3] = { "Vaktar det allra lägsta, under 90 Hz.", "Vaktar botten under 160 Hz. Passar de flesta basar.", "Vaktar upp till 300 Hz, för basar med mycket kropp." };
@@ -199,6 +213,16 @@ void FasvaktPanel::setChoice (int mode)
     }
 }
 
+void FasvaktPanel::setPol (int index)
+{
+    if (auto* p = proc.apvts.getParameter ("pol"))
+    {
+        p->beginChangeGesture();
+        p->setValueNotifyingHost (p->convertTo0to1 ((float) index));
+        p->endChangeGesture();
+    }
+}
+
 void FasvaktPanel::visaPresetMeny()
 {
     PopupMenu m;
@@ -220,6 +244,15 @@ void FasvaktPanel::timerCallback()
     const int mode = jlimit (0, 2, roundToInt (proc.apvts.getRawParameterValue ("omrade")->load()));
     for (int i = 0; i < 3; ++i) lage[i].setToggleState (i == mode, dontSendNotification);
 
+    const int pol = jlimit (0, 2, roundToInt (proc.apvts.getRawParameterValue ("pol")->load()));
+    if (pol != seenPol)
+    {
+        seenPol = pol;
+        const char* t[3] = { "POL: AUTO", "POL: NORMAL", "POL: VÄND" };
+        polKnapp.setButtonText (U (t[pol]));
+        polKnapp.setToggleState (pol != 0, dontSendNotification);
+    }
+
     const int pr = proc.getCurrentProgram();
     if (pr != shownPreset)
     {
@@ -240,19 +273,21 @@ void FasvaktPanel::resized()
     next.setBounds (foot.removeFromRight (44));
     namn.setBounds (foot);
 
-    knobArea = r.removeFromTop (204);
-    knob.setBounds (knobArea.withSizeKeepingCentre (198, 198));
+    knobArea = r.removeFromTop (178);
+    knob.setBounds (knobArea.withSizeKeepingCentre (172, 172));
     readArea = r.removeFromTop (26).reduced (14, 0);
     lampArea = r.removeFromTop (26);
 
-    auto modes = r.removeFromTop (44).reduced (14, 0);
+    miniArea = r.removeFromTop (58).reduced (10, 0);
+    mini::layoutRow (minis, 4, miniArea);
+    r.removeFromTop (6);
+
+    auto modes = r.removeFromTop (40).reduced (14, 0);
     const int bw = (modes.getWidth() - 12) / 3;
     for (int i = 0; i < 3; ++i) { lage[i].setBounds (modes.removeFromLeft (bw)); modes.removeFromLeft (6); }
 
     r.removeFromTop (10);
-    trogRow = r.removeFromTop (24).reduced (14, 0);
     utRow  = r.removeFromTop (24).reduced (14, 0);
-    trog.setBounds (trogRow.withTrimmedLeft (40).withTrimmedRight (52));
     ut.setBounds (utRow.withTrimmedLeft (40).withTrimmedRight (52));
 
     r.removeFromTop (8);
@@ -260,6 +295,12 @@ void FasvaktPanel::resized()
     frys.setBounds (row.removeFromLeft ((row.getWidth() - 6) / 2));
     row.removeFromLeft (6);
     nolla.setBounds (row);
+
+    r.removeFromTop (6);
+    row = r.removeFromTop (34).reduced (14, 0);
+    polKnapp.setBounds (row.removeFromLeft ((row.getWidth() - 6) / 2));
+    row.removeFromLeft (6);
+    hor.setBounds (row);
 }
 
 void FasvaktPanel::paint (Graphics& g)
@@ -326,6 +367,8 @@ void FasvaktPanel::paint (Graphics& g)
         g.drawText (text, x0 + 14, cellR.getY(), tw + 4, cellR.getHeight(), Justification::centredLeft, false);
     }
 
+    mini::paintLabels (g, minis, 4);
+
     // de små reglagen: namn till vänster, värde till höger
     auto rad = [&g] (Rectangle<int> r, const String& namnText, const String& varde)
     {
@@ -336,7 +379,6 @@ void FasvaktPanel::paint (Graphics& g)
         g.setFont (stil::mono (11.0f));
         g.drawText (varde, r.withTrimmedLeft (r.getWidth() - 50), Justification::centredRight, false);
     };
-    rad (trogRow, U ("TRÖG"), String (trog.getValue(), 1) + " s");
     const double db = ut.getValue();
     rad (utRow, U ("UT"), (db > 0.05 ? "+" : "") + String (db, 1) + " dB");
 }
@@ -348,7 +390,7 @@ void FasvaktPanel::paintOverChildren (Graphics& g)
     if (gr < 0.02f) return;
     const auto b = knob.getBounds().toFloat();
     const auto c = b.getCentre();
-    const float r = jmin (b.getWidth(), b.getHeight()) * 0.5f - 20.0f;
+    const float r = jmin (b.getWidth(), b.getHeight()) * 0.5f - 18.0f;
     const float a0 = MathConstants<float>::pi * 1.25f, a1 = MathConstants<float>::pi * 2.75f;
     Path arc;
     arc.addCentredArc (c.x, c.y, r, r, 0.0f, a0, a0 + gr * (a1 - a0), true);

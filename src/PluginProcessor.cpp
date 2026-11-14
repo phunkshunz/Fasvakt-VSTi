@@ -11,6 +11,11 @@ AudioProcessorValueTreeState::ParameterLayout FasvaktProcessor::layout()
     l.add (std::make_unique<AudioParameterFloat> (ParameterID { "troghet", 1 }, String::fromUTF8 ("TRÖGHET"), NormalisableRange<float> (0.3f, 5.0f, 0.01f, 0.5f), 1.5f));
     l.add (std::make_unique<AudioParameterFloat> (ParameterID { "ut", 1 }, "UT", NormalisableRange<float> (-12.0f, 12.0f, 0.1f), 0.0f));
     l.add (std::make_unique<AudioParameterBool> (ParameterID { "frys", 1 }, "FRYS", false));
+    l.add (std::make_unique<AudioParameterFloat> (ParameterID { "monohz", 1 }, "MONO", NormalisableRange<float> (0.0f, 250.0f, 1.0f), 120.0f));
+    l.add (std::make_unique<AudioParameterFloat> (ParameterID { "maxms", 1 }, "MAX FLYTT", NormalisableRange<float> (0.0f, 15.0f, 0.1f), 12.0f));
+    l.add (std::make_unique<AudioParameterFloat> (ParameterID { "extra", 1 }, "EXTRA", NormalisableRange<float> (0.0f, 5.0f, 0.05f), 0.0f));
+    l.add (std::make_unique<AudioParameterChoice> (ParameterID { "pol", 1 }, "POLARITET", StringArray { "AUTO", "NORMAL", String::fromUTF8 ("VÄND") }, 0));
+    l.add (std::make_unique<AudioParameterBool> (ParameterID { "hor", 1 }, String::fromUTF8 ("HÖR BOTTEN"), false));
     return l;
 }
 
@@ -25,6 +30,11 @@ FasvaktProcessor::FasvaktProcessor()
     pTroghet = apvts.getRawParameterValue ("troghet");
     pUt = apvts.getRawParameterValue ("ut");
     pFrys = apvts.getRawParameterValue ("frys");
+    pMono = apvts.getRawParameterValue ("monohz");
+    pMax = apvts.getRawParameterValue ("maxms");
+    pExtra = apvts.getRawParameterValue ("extra");
+    pPol = apvts.getRawParameterValue ("pol");
+    pHor = apvts.getRawParameterValue ("hor");
 }
 
 bool FasvaktProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
@@ -80,6 +90,11 @@ void FasvaktProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer&)
     s.troghet = pTroghet->load();
     s.outDb = pUt->load();
     s.frys = pFrys->load() > 0.5f;
+    s.monoHz = pMono->load();
+    s.maxMs = pMax->load();
+    s.extraMs = pExtra->load();
+    s.pol = jlimit (0, 2, roundToInt (pPol->load()));
+    s.hor = pHor->load() > 0.5f;
 
     // alltid stereo inuti: mono in läggs på båda sidor
     std::copy (main.getReadPointer (0), main.getReadPointer (0) + n, bufL.begin());
