@@ -10,7 +10,7 @@
  #define FAS_HAS_FONTS 0
 #endif
 
-// FASVAKT · MASKINHALLEN ONE KNOB. Smal panel 300 x 540: en stor ratt (LÅS), en rad som visar hur mycket botten
+// FASVAKT · MASKINHALLEN ONE KNOB. Smal panel 300 x 580: en stor ratt (LÅS), en rad som visar hur mycket botten
 // som vunnits, lampor för vad vakten gör, tre områden, två små reglage och presets.
 namespace stil
 {
@@ -50,6 +50,8 @@ inline juce::Font mono (float size)
 }
 } // namespace stil
 
+#include "Mini.h"
+
 class FasLnF : public juce::LookAndFeel_V4
 {
 public:
@@ -76,17 +78,20 @@ public:
 private:
     void timerCallback() override;
     void setChoice (int mode);
+    void setPol (int index);
     void visaPresetMeny();
 
     FasvaktProcessor& proc;
-    juce::Slider knob, trog, ut;
-    juce::TextButton lage[3], frys, nolla, prev, next, namn;
+    juce::Slider knob, ut;
+    mini::Knob minis[4];
+    juce::TextButton lage[3], frys, nolla, polKnapp, hor, prev, next, namn;
     sprak::Knapp sprakKnapp;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> knobAtt, trogAtt, utAtt;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> frysAtt;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> knobAtt, utAtt;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> frysAtt, horAtt;
     float lGain = 0;
     int shownPreset = -1;
-    juce::Rectangle<int> knobArea, readArea, lampArea, trogRow, utRow;
+    juce::Rectangle<int> knobArea, readArea, lampArea, utRow, miniArea;
+    int seenPol = -1;
 };
 
 class FasvaktEditor : public juce::AudioProcessorEditor

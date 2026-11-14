@@ -122,6 +122,38 @@ int main()
             CHECK (e.flipped());
         }
     }
+    // låst polaritet, finjustering och HÖR BOTTEN
+    {
+        const double sr = 48000.0; const size_t n = (size_t) (sr * 6.0);
+        std::vector<float> k (n), b (n);
+        kick (k, sr, 50.0); bass (b, sr, 50.0, 0.0, -1.0f);
+        {   // POL NORMAL: en vänd bas får inte vändas, vakten flyttar den i stället
+            auto L = b, R = b; Engine e; e.prepare (sr); Meters m; Settings s; s.amount = 1.0f; s.troghet = 1.0f; s.pol = 1;
+            run (e, L, R, &k, s, m);
+            CHECK (! e.flipped());
+            CHECK (sumEnergy (k, L, sr) > sumEnergy (k, b, sr) * 1.5);
+        }
+        {   // MAX 0 ms: bara vändning, ingen flytt
+            std::vector<float> b2 (n); bass (b2, sr, 50.0, kPi * 0.75, 1.0f);
+            auto L = b2, R = b2; Engine e; e.prepare (sr); Meters m; Settings s; s.amount = 1.0f; s.maxMs = 0.0f;
+            run (e, L, R, &k, s, m);
+            CHECK (e.lagSamples() == 0);
+        }
+        {   // EXTRA 2 ms på en bas som redan ligger rätt: flytten blir just 2 ms
+            std::vector<float> b3 (n); bass (b3, sr, 50.0, 0.0, 1.0f);
+            auto L = b3, R = b3; Engine e; e.prepare (sr); Meters m; Settings s; s.amount = 1.0f; s.extraMs = 2.0f;
+            run (e, L, R, &k, s, m);
+            CHECK (e.lagSamples() == 96);
+        }
+        {   // HÖR BOTTEN: ändligt, och diskant in ger nästan inget ut
+            std::vector<float> hi (n);
+            for (size_t i = 0; i < n; ++i) hi[i] = (float) std::sin (2.0 * kPi * 4000.0 * (double) i / sr) * 0.5f;
+            auto L = hi, R = hi; Engine e; e.prepare (sr); Meters m; Settings s; s.amount = 0.5f; s.hor = true;
+            run (e, L, R, nullptr, s, m);
+            float pk = 0; for (size_t i = n / 2; i < n; ++i) pk = std::max (pk, std::abs (L[i]));
+            CHECK (std::isfinite (pk) && pk < 0.01f);
+        }
+    }
     std::printf (fails == 0 ? "ALLT OK\n" : "%d FEL\n", fails);
     return fails == 0 ? 0 : 1;
 }

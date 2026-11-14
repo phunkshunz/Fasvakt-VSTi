@@ -50,6 +50,7 @@ private:
     std::atomic<bool> nollaFlag { false };
     std::atomic<float>* pLas {}; std::atomic<float>* pOmrade {}; std::atomic<float>* pTroghet {};
     std::atomic<float>* pUt {}; std::atomic<float>* pFrys {};
+    std::atomic<float>* pMono {}; std::atomic<float>* pMax {}; std::atomic<float>* pExtra {}; std::atomic<float>* pPol {}; std::atomic<float>* pHor {};
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (FasvaktProcessor)
 };
