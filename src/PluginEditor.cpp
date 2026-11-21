@@ -186,8 +186,17 @@ FasvaktPanel::FasvaktPanel (FasvaktProcessor& p, std::function<void()> bytSprak)
     namn.setTooltip (U ("Välj preset"));
     for (auto* b : { &prev, &next, &namn }) { b->getProperties().set ("bare", true); addAndMakeVisible (*b); }
     namn.getProperties().set ("mono", true);
-    prev.onClick = [this] { proc.setCurrentProgram ((proc.getCurrentProgram() + fas::kNumPresets - 1) % fas::kNumPresets); };
-    next.onClick = [this] { proc.setCurrentProgram ((proc.getCurrentProgram() + 1) % fas::kNumPresets); };
+    auto step = [this] (int dir)
+    {
+        int i = proc.getCurrentProgram();
+        for (int k = 0; k < fas::kNumPresets; ++k)
+        {
+            i = (i + dir + fas::kNumPresets) % fas::kNumPresets;
+            if (FasvaktProcessor::presetAllowed (i)) { proc.setCurrentProgram (i); return; }
+        }
+    };
+    prev.onClick = [step] { step (-1); };
+    next.onClick = [step] { step (+1); };
     namn.onClick = [this] { visaPresetMeny(); };
 
     sprakKnapp.accent = stil::sodium;
@@ -228,10 +237,16 @@ void FasvaktPanel::visaPresetMeny()
     PopupMenu m;
     const int cur = proc.getCurrentProgram();
     for (int i = 0; i < fas::kNumPresets; ++i)
-        m.addItem (i + 1, String (i + 1).paddedLeft ('0', 2) + "  " + String::fromUTF8 (fas::kPresets[i].name), true, i == cur);
+        m.addItem (i + 1, String (i + 1).paddedLeft ('0', 2) + "  " + String::fromUTF8 (fas::kPresets[i].name), FasvaktProcessor::presetAllowed (i), i == cur);
+    if (FasvaktProcessor::isDemo)
+    {
+        m.addSeparator();
+        m.addItem (9999, U ("KÖP FULLVERSIONEN (alla 12 lägen) ..."));
+    }
     Component::SafePointer<FasvaktPanel> self (this);
     m.showMenuAsync (PopupMenu::Options().withTargetComponent (&namn), [self] (int id)
     {
+        if (id == 9999) { juce::URL (licens::kKopUrl).launchInDefaultBrowser(); return; }
         if (self != nullptr && id > 0) self->proc.setCurrentProgram (id - 1);
     });
 }
@@ -406,6 +421,7 @@ FasvaktEditor::FasvaktEditor (FasvaktProcessor& p) : AudioProcessorEditor (&p), 
     setLookAndFeel (&lnf);
     tips.setLookAndFeel (&lnf);
     sprak::laddaOm();
+    if (! FasvaktProcessor::isDemo) addChildComponent (licensRuta);
     byggPanel();
     setResizable (true, true);
     setResizeLimits (W, H, W * 2, H * 2);
@@ -430,6 +446,8 @@ void FasvaktEditor::byggPanel()
         MessageManager::callAsync ([self] { if (self != nullptr) self->byggPanel(); });
     });
     addAndMakeVisible (*panel);
+    licensRuta.texter();
+    licensRuta.toFront (false);
     resized();
 }
 
@@ -439,4 +457,6 @@ void FasvaktEditor::resized()
     // panelen ritas alltid som 300 x 540 och skalas upp när fönstret dras större
     panel->setTransform (AffineTransform::scale ((float) getWidth() / (float) W));
     panel->setBounds (0, 0, W, H);
+    licensRuta.setBounds (getLocalBounds());
+    licensRuta.toFront (false);
 }

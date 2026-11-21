@@ -6,6 +6,7 @@ namespace sprak
 {
 inline constexpr Par kOrdlista[] =
 {
+    { "KÖP FULLVERSIONEN (alla 12 lägen) ...", "BUY THE FULL VERSION (all 12 presets) ..." },
     { "VÄNDER", "FLIPS" },
     { "FLYTTAR", "SHIFTS" },
     { "BAS", "BASS" },

@@ -3,12 +3,26 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 #include "Presets.h"
 #include "SkopData.h"
+#include "Licens.h"
+
+#ifndef FASVAKT_DEMO
+ #define FASVAKT_DEMO 0
+#endif
 
 // FASVAKT · one knob som får kick och bas att dra åt samma håll (MASKINHALLEN / Phunkshunz AUDIO)
 class FasvaktProcessor : public juce::AudioProcessor
 {
 public:
     FasvaktProcessor();
+    // DEMO: ett eget plugin som kan ligga bredvid fullversionen. Två lägen per grupp.
+    static constexpr bool isDemo = FASVAKT_DEMO != 0;
+    static bool presetAllowed (int i)
+    {
+        if (! isDemo) return true;
+        if (i < 0 || i >= fas::kNumPresets) return false;
+        int rank = 0; for (int k = 0; k < i; ++k) if (fas::kPresets[k].mode == fas::kPresets[i].mode) ++rank;
+        return rank < 2;
+    }
     ~FasvaktProcessor() override = default;
 
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
@@ -19,7 +33,7 @@ public:
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return true; }
 
-    const juce::String getName() const override { return "FASVAKT"; }
+    const juce::String getName() const override { return isDemo ? "FASVAKT DEMO" : "FASVAKT"; }
     bool acceptsMidi() const override { return false; }
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }

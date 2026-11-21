@@ -7,6 +7,8 @@ MASKINHALLEN · ONE KNOB. FASVAKT ligger på basen och lyssnar på kicken via si
 - **Områden:** SUB (under 90 Hz), BAS (under 160 Hz), BRED (upp till 300 Hz).
 - **TRÖG / UT / FRYS / NOLLA** under områdena.
 - 12 presets. SV | EN-knapp, gemensam för alla MASKINHALLEN-maskiner.
+- **Licens:** fullversionen låses upp med en nyckel från köpet (eller bundle-nyckeln). Utan nyckel går ljudet rakt igenom. Bara hashar av nycklarna finns i koden (`src/LicensPool.h`).
+- **FASVAKT DEMO** (`-DFASVAKT_DEMO=ON`, workflow `demo.yml`, release `demo-senaste`): eget plugin, två lägen per grupp.
 
 Kräver att kicken skickas till pluggens sidechain-ingång. Utan kick gör den bara mono-delen.
 

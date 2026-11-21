@@ -35,6 +35,7 @@ FasvaktProcessor::FasvaktProcessor()
     pExtra = apvts.getRawParameterValue ("extra");
     pPol = apvts.getRawParameterValue ("pol");
     pHor = apvts.getRawParameterValue ("hor");
+    if (! isDemo) licens::kontrollera();
 }
 
 bool FasvaktProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
@@ -66,6 +67,8 @@ void FasvaktProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer&)
     auto main = getBusBuffer (buffer, true, 0);
     const int numCh = jmin (2, main.getNumChannels());
     if (numCh == 0 || n == 0) return;
+    // utan nyckel går ljudet rakt igenom (rutan i panelen ber om nyckeln)
+    if (! isDemo && ! licens::upplast().load (std::memory_order_relaxed)) return;
     if ((int) bufL.size() < n) { bufL.resize ((size_t) n); bufR.resize ((size_t) n); }
 
     // kicken från sidechain, om den är inkopplad
@@ -130,6 +133,7 @@ void FasvaktProcessor::setParam (const char* id, float value)
 void FasvaktProcessor::setCurrentProgram (int index)
 {
     index = jlimit (0, fas::kNumPresets - 1, index);
+    if (! presetAllowed (index)) return;
     preset.store (index);
     const auto& p = fas::kPresets[index];
     setParam ("las", p.amount);

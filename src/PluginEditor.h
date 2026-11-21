@@ -110,6 +110,7 @@ private:
     FasLnF lnf;
     juce::TooltipWindow tips { this, 700 };
     std::unique_ptr<FasvaktPanel> panel;
+    licens::Ruta licensRuta;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (FasvaktEditor)
 };
