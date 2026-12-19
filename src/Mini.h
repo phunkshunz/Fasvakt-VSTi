@@ -55,11 +55,11 @@ inline void draw (juce::Graphics& g, juce::Rectangle<float> area, float pos, flo
     }
 
     const float capR = r - 4.5f;
-    g.setColour (stil::raised);
+    g.setColour (stil::knob);
     g.fillEllipse (juce::Rectangle<float> (capR * 2, capR * 2).withCentre (c));
     g.setColour (s.isMouseOverOrDragging() ? stil::ink3 : stil::rim);
     g.drawEllipse (juce::Rectangle<float> (capR * 2, capR * 2).withCentre (c), 1.0f);
-    g.setColour (stil::ink);
+    g.setColour (stil::knobInk);
     g.drawLine ({ c.getPointOnCircumference (capR * 0.3f, angle), c.getPointOnCircumference (capR * 0.92f, angle) }, 2.0f);
 }
 

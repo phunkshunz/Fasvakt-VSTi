@@ -49,7 +49,7 @@ void FasLnF::drawRotarySlider (Graphics& g, int x, int y, int w, int h, float po
     }
 
     const float capR = size * 0.325f;
-    g.setColour (stil::raised);
+    g.setColour (stil::knob);
     g.fillEllipse (Rectangle<float> (capR * 2, capR * 2).withCentre (c));
     g.setColour (s.isMouseOverOrDragging() ? stil::ink3 : stil::rim);
     g.drawEllipse (Rectangle<float> (capR * 2, capR * 2).withCentre (c).reduced (0.75f), 1.5f);
@@ -59,7 +59,7 @@ void FasLnF::drawRotarySlider (Graphics& g, int x, int y, int w, int h, float po
 
     const auto p0 = c.getPointOnCircumference (size * 0.19f, angle);
     const auto p1 = c.getPointOnCircumference (capR * 0.95f, angle);
-    g.setColour (stil::ink);
+    g.setColour (stil::knobInk);
     g.drawLine ({ p0, p1 }, jmax (3.0f, size * 0.021f));
 
     g.setColour (stil::sodium);

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <juce_audio_utils/juce_audio_utils.h>
+#include "Tele.h"
 #include "PluginProcessor.h"
 #include "Sprak.h"
 #if __has_include ("BinaryData.h")
@@ -14,10 +15,12 @@
 // som vunnits, lampor för vad vakten gör, tre områden, två små reglage och presets.
 namespace stil
 {
-const juce::Colour ground { 0xff121314 }, panel { 0xff1a1c1e }, raised { 0xff232527 }, cell { 0xff26292c },
-                   line { 0xff2c2f32 }, line2 { 0xff3d4246 }, rim { 0xff4a4f54 },
-                   ink { 0xffe6e3dc }, ink2 { 0xffb9b6ae }, ink3 { 0xff8b8e91 },
-                   sodium { 0xffff8a1f }, cold { 0xff4fd1e0 };
+// MASKINHALLEN-temat (Tele.h): krämvit grund, mörk text, kolgrå vred med ljus visare.
+const juce::Colour ground = tema::paper, panel = tema::paperHi, raised = tema::paperLo, cell { 0xffd9d1c1 },
+                   line { 0xffcfc6b5 }, line2 { 0xffb9b1a2 }, rim { 0xff9b9486 },
+                   ink = tema::ink, ink2 = tema::inkSoft, ink3 { 0xff7d776b },
+                   sodium = tema::accent, cold { 0xff3c6e9e },
+                   knob = tema::knob, knobInk = tema::paperHi;
 
 inline juce::Typeface::Ptr load (const char* file)
 {
