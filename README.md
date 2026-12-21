@@ -1,7 +1,12 @@
-# FASVAKT 1.0.3 – Hybridinstrument
+# FASVAKT 1.1.0 – Hybridinstrument
 Egen DSP, inget samplat eller kopierat ljud. Framför allt korta, mörka
 rytmiska syntslag, organiska perkussiva rörelser och dub-stabs för minimal techno.
-240 fabriksrecept i 12 ljudmappar (20 ljud per mapp). Välj mapp och ljud
+312 fabriksrecept i 18 ljudmappar. De 240 äldre recepten har samma ID och ljud,
+bland annat **Deep Chord / Basement Dry**. 72 nya ljud fördelas på sex mappar
+med 12 i varje: Basement Chords, Offbeat Dub, Muted Plucks, Ghost Textures,
+Tonal Fragments och Dry Sequences. Prova **Basement Chords / Dry Cellar**
+för torrt, djupt ackordspel. De nya fabriksrecepten använder enbart egen syntes.
+Välj mapp och ljud
 högst upp, eller bläddra med **‹ / ›**. Pilarna går runt i den valda mappen,
 inte vidare till nästa. Egna presets sparas som tidigare i din DAW.
 Spela MIDI eller
@@ -9,7 +14,10 @@ slå på den 16-stegs host-synkroniserade sequencern. Varje steg kan ha egna ton
 cent, velocity, gate, sannolikhet, 1–4 ratchets, slide, individuell mikrotiming och två parameterlås
 (Cutoff/Drive: −1 = av). Scala .scl, 19 och 24 EDO och tonartslås.
 Separat rollstyrd randomisering för Sound, Pattern, Groove och Modulation, plus Vary/Undo. DENSITY formar repetitiva fyra-stegsceller; CHAOS låter enstaka accenter muteras mjukt vid sista takten i fyrataktsfrasen. Tonarten och skalan låses.
-Gränssnittet är skalbart, med sparad SV/EN-knapp. MORPH blandar nuvarande ljud med valfri av de 240 fabriksrecepten. Sequencer-MIDI-utgång skickar närmaste halvton; mikrotonaliteten renderas i den egna ljudmotorn.
+Gränssnittet är skalbart, med sparad SV/EN-knapp. MORPH blandar nuvarande ljud med valt mål. MORPH PRESET har kvar sitt befintliga
+0–239-intervall och sin automation. TONAL TARGET är 0 för det äldre målet eller
+1–72 för de nya mapparna i ordning. Värdprogrammets 240 befintliga programsiffror
+är oförändrade; de 72 nya ljuden väljs i pluginens browser och sparas i projektet. Sequencer-MIDI-utgång skickar närmaste halvton; mikrotonaliteten renderas i den egna ljudmotorn.
 Ren grundsignal, valbar mild asymmetrisk drive, DC-blockering, mjuka parameterövergångar och rundad slutbegränsning. ANALOG DRIFT styr individuella mjuka VCO-avvikelser, långsam filter/amp-vandring, fasvariation i FREE-läge och små nya komponentvariationer per anslag (0 % är stabilt och repeterbart). Två oberoende filter, serial/parallel/split, tre oscillatorer, sub/noise,
 klassisk syntes, hypersaw, puls, mipmappad, bandbegränsad wavetable-morph,
 FM genom fasmodulation, tre ADSR, tre LFO:er med fria/tempo-synkroniserade hastigheter, fyra vågformer och valbara modulationsdestinationer, makron, delay och reverb.

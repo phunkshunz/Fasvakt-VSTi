@@ -2,23 +2,21 @@
 #include "Patches.h"
 
 namespace fx::browse {
-// A folder is an existing sound role, not a renumbered preset bank.
-// These indices match the factory IDs already saved in host projects.
-inline constexpr int folderCount=int(std::size(roles));
-inline constexpr int presetsPerFolder=int(std::size(styles)*std::size(textures));
-inline constexpr int presetCount=folderCount*presetsPerFolder;
-static_assert(presetCount==240);
-
-inline constexpr int folderOf(int presetId) { return presetId/presetsPerFolder; }
-inline constexpr int firstInFolder(int folder) { return folder*presetsPerFolder; }
-inline constexpr int positionInFolder(int presetId) { return presetId%presetsPerFolder; }
-inline constexpr int step(int presetId,bool forward) {
- return firstInFolder(folderOf(presetId))
-        +(positionInFolder(presetId)+presetsPerFolder+(forward?1:-1))%presetsPerFolder;
-}
-
-inline std::string nameInFolder(int presetId) {
- auto position=positionInFolder(presetId);
+inline constexpr int folderCount=bank::folders, presetCount=bank::count;
+inline constexpr auto folderOf=bank::folderOf;
+inline constexpr auto firstInFolder=bank::firstIn;
+inline constexpr auto positionInFolder=bank::positionOf;
+inline constexpr auto sizeOfFolder=bank::sizeOf;
+inline constexpr auto step=bank::step;
+inline std::string nameInFolder(int id) {
+ const auto position=positionInFolder(id);
+ if(id>=bank::legacyCount)return tonal::recipes[folderOf(id)-bank::legacyFolders][position].name;
  return std::string(styles[position/std::size(textures)])+" "+textures[position%std::size(textures)];
+}
+inline const char* nameOfFolder(int folder, bool sv) {
+ static constexpr const char* svLegacy[]={"TRÄKLICK","SKINNSLAG","KANTSLAG","DUBSTAB","IHÅLIG PULS","GUMMISEKVENS","TONAD PERC","INDUSTRIELL","DJUPA ACKORD","DÄMPADE KEYS","DRÖNARE","RÖRELSE"};
+ static_assert(std::size(svLegacy)==bank::legacyFolders&&std::size(roles)==bank::legacyFolders);
+ if(folder<bank::legacyFolders)return sv?svLegacy[folder]:roles[folder];
+ return sv?bank::tonalNameSV[size_t(folder-bank::legacyFolders)]:bank::tonalName[size_t(folder-bank::legacyFolders)];
 }
 }

@@ -10,7 +10,8 @@ const char* FasvaktProcessor::fieldName(int index){return fieldsNames[index];}
 juce::String FasvaktProcessor::stepID(int s,int f){return "step"+juce::String(s+1)+"_"+juce::String(f);}
 APVTS::ParameterLayout FasvaktProcessor::layout(){
  APVTS::ParameterLayout layout;
- for(auto& d:fx::desc){
+ for(int i=0;i<fx::TonalTarget;++i){
+  const auto& d=fx::desc[size_t(i)];
   if(d.choices){auto choices=juce::StringArray::fromTokens(d.choices,"|","");layout.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID(d.id,1),d.name,choices,int(d.initial)));}
   else{
    juce::NormalisableRange<float> range(d.lo,d.hi);auto id=juce::String(d.id);
@@ -26,12 +27,15 @@ APVTS::ParameterLayout FasvaktProcessor::layout(){
   juce::NormalisableRange<float> r(fieldMin[f],fieldMax[f]);if(f==0||f==1||f==2||f==6||f==7||f==8)r.interval=1;if(f==8)r.setSkewForCentre(800);
   layout.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID(id,1),name,r,fdef[f]));
  }
+ // Append after the legacy step parameters too, so no host parameter indices move.
+ const auto& d=fx::desc[fx::TonalTarget];
+ layout.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID(d.id,1),d.name,juce::NormalisableRange<float>(d.lo,d.hi,1.f),d.initial));
  return layout;
 }
 FasvaktProcessor::FasvaktProcessor():AudioProcessor(BusesProperties().withOutput("Stereo",juce::AudioChannelSet::stereo(),true)),tree(*this,nullptr,"FASVAKT",layout()){
  custom.edo(12);for(int i=0;i<fx::ParamCount;++i)parameters[size_t(i)]=tree.getRawParameterValue(fx::desc[size_t(i)].id);
  for(int s=0;s<16;++s)for(int f=0;f<fields;++f)stepParams[size_t(s)][size_t(f)]=tree.getRawParameterValue(stepID(s,f));
- for(int i=0;i<240;++i)bank[size_t(i)]=fx::preset(i).sound;
+ for(int i=0;i<fx::bank::count;++i)bank[size_t(i)]=fx::preset(i).sound;
  keyLocked=false;loadPreset(0);keyLocked=true;lastUndo={};
 }
 void FasvaktProcessor::put(const juce::String& name,float value){
@@ -42,16 +46,16 @@ void FasvaktProcessor::stepChange(int s,int f,float v){put(stepID(s,f),v);}
 void FasvaktProcessor::writePattern(const fx::Pattern& p){
  for(int s=0;s<16;++s){auto& a=p[size_t(s)];const float val[]={a.on?1.f:0.f,float(a.note),a.cents,a.vel,a.gate,a.probability,float(a.ratchets),a.slide?1.f:0.f,a.lock,a.driveLock,a.micro};for(int f=0;f<fields;++f)stepChange(s,f,val[f]);}
 }
-void FasvaktProcessor::saveUndo(){lastUndo=tree.copyState();lastUndo.setProperty("factory",currentPreset.load(),nullptr);undoKeyLocked=keyLocked.load();}
-void FasvaktProcessor::undoChange(){if(!lastUndo.isValid())return;auto old=lastUndo;saveUndo();tree.replaceState(old);currentPreset=int(old.getProperty("factory",0));}
+void FasvaktProcessor::saveUndo(){lastUndo=tree.copyState();lastUndo.setProperty("factory",currentPreset.load(),nullptr);lastUndo.setProperty("legacyHostProgram",legacyHostProgram.load(),nullptr);undoKeyLocked=keyLocked.load();}
+void FasvaktProcessor::undoChange(){if(!lastUndo.isValid())return;auto old=lastUndo;saveUndo();tree.replaceState(old);currentPreset=int(old.getProperty("factory",0));legacyHostProgram=int(old.getProperty("legacyHostProgram",0));}
 void FasvaktProcessor::loadPreset(int p){
- if(p<0||p>=240)return;saveUndo();auto pr=fx::preset(p);float seq=value(fx::ArpOn);
+ if(p<0||p>=fx::bank::count)return;saveUndo();auto pr=fx::preset(p);float seq=value(fx::ArpOn);
  for(int i=0;i<fx::ParamCount;++i){if(keyLocked.load()&&(i==fx::Root||i==fx::Scale||i==fx::Transpose))continue;change(i,pr.sound[i]);}
- change(fx::ArpOn,seq);writePattern(pr.pattern);currentPreset=p;
+ change(fx::ArpOn,seq);writePattern(pr.pattern);currentPreset=p;if(p<fx::bank::legacyCount)legacyHostProgram=p;
 }
 void FasvaktProcessor::randomize(int what){
- saveUndo();int p=currentPreset.load(),role=p/20,idx=role*20+random.nextInt(20);auto pr=fx::preset(idx);auto rnd=[&](float lo,float hi){return lo+(hi-lo)*random.nextFloat();};
- if(what==0){for(int i=0;i<fx::ArpOn;++i){if(i==fx::Master||i==fx::Macro1||i==fx::Macro2||i==fx::Macro3||i==fx::Macro4)continue;change(i,pr.sound[i]);}currentPreset=idx;}
+ saveUndo();const auto folder=fx::bank::folderOf(currentPreset.load());const int idx=fx::bank::firstIn(folder)+random.nextInt(fx::bank::sizeOf(folder));auto pr=fx::preset(idx);auto rnd=[&](float lo,float hi){return lo+(hi-lo)*random.nextFloat();};
+ if(what==0){for(int i=0;i<fx::ArpOn;++i){if(i==fx::Master||i==fx::Macro1||i==fx::Macro2||i==fx::Macro3||i==fx::Macro4)continue;change(i,pr.sound[i]);}currentPreset=idx;if(idx<fx::bank::legacyCount)legacyHostProgram=idx;}
  else if(what==1){
   // Role-aware cells: one motif repeated 4 times with a final reply.
   // Density controls hits; existing key/scale, locks and sound remain intact.
@@ -76,7 +80,8 @@ bool FasvaktProcessor::importScale(const juce::String& str){fx::Tuning t;if(!fx:
 void FasvaktProcessor::prepareToPlay(double sr,int){engine.prepare(sr);room.reset();room.setSampleRate(sr);localPpq=0;lastOutput=-1;lastSeed=-1;lastInternalAge=0;seqMidiOut.ensureSize(4096);}
 void FasvaktProcessor::readParameters(){
  fx::Settings s;for(int i=0;i<fx::ParamCount;++i)s[i]=value(i);
- int target=juce::jlimit(0,239,int(s[fx::Target]));engine.state=fx::blend(s,bank[size_t(target)],s[fx::Morph]);
+ const int extended=juce::jlimit(0,fx::bank::tonalCount,int(s[fx::TonalTarget]));
+ const int target=extended>0?fx::bank::legacyCount+extended-1:juce::jlimit(0,fx::bank::legacyCount-1,int(s[fx::Target]));engine.state=fx::blend(s,bank[size_t(target)],s[fx::Morph]);
  int seed=int(s[fx::Seed]);if(seed!=lastSeed){engine.rng.n=uint32_t(seed)|1u;lastSeed=seed;}
  for(int st=0;st<16;++st){auto& a=engine.pattern[size_t(st)];a.on=stepValue(st,0)>.5f;a.note=int(stepValue(st,1));a.cents=stepValue(st,2);a.vel=stepValue(st,3);a.gate=stepValue(st,4);a.probability=stepValue(st,5);a.ratchets=int(stepValue(st,6));a.slide=stepValue(st,7)>.5f;a.lock=stepValue(st,8);a.driveLock=stepValue(st,9);a.micro=stepValue(st,10);}
  juce::SpinLock::ScopedTryLockType guard(scaleLock);if(guard.isLocked())engine.tuning=custom;
@@ -115,14 +120,21 @@ void FasvaktProcessor::processBlock(juce::AudioBuffer<float>& buffer,juce::MidiB
  meter.store(peak);
 }
 void FasvaktProcessor::getStateInformation(juce::MemoryBlock& block){
- auto state=tree.copyState();state.setProperty("factory",currentPreset.load(),nullptr);state.setProperty("keyLocked",keyLocked.load(),nullptr);state.setProperty("swedish",swedish.load(),nullptr);
+ auto state=tree.copyState();state.setProperty("factory",currentPreset.load(),nullptr);state.setProperty("legacyHostProgram",legacyHostProgram.load(),nullptr);state.setProperty("keyLocked",keyLocked.load(),nullptr);state.setProperty("swedish",swedish.load(),nullptr);
  juce::StringArray notes;{juce::SpinLock::ScopedLockType guard(scaleLock);state.setProperty("scalaCount",custom.count,nullptr);state.setProperty("scalaOctave",custom.octave,nullptr);for(int i=0;i<custom.count;++i)notes.add(juce::String(custom.cents[size_t(i)],5));}state.setProperty("scalaNotes",notes.joinIntoString(","),nullptr);
  if(auto xml=state.createXml())copyXmlToBinary(*xml,block);
 }
 void FasvaktProcessor::setStateInformation(const void* data,int bytes){
  if(auto xml=getXmlFromBinary(data,bytes)){if(xml->hasTagName(tree.state.getType())){
-  auto s=juce::ValueTree::fromXml(*xml);tree.replaceState(s);
-  currentPreset=juce::jlimit(0,239,int(s.getProperty("factory",0)));keyLocked=bool(s.getProperty("keyLocked",true));swedish=bool(s.getProperty("swedish",true));
+  auto s=juce::ValueTree::fromXml(*xml);
+  // JUCE otherwise keeps the current value when an old project lacks this parameter.
+  if(!s.getChildWithProperty("id","tonaltarget").isValid()){
+   juce::ValueTree target("PARAM");target.setProperty("id","tonaltarget",nullptr);target.setProperty("value",0.f,nullptr);
+   s.addChild(target,-1,nullptr);
+  }
+  tree.replaceState(s);
+  currentPreset=juce::jlimit(0,fx::bank::count-1,int(s.getProperty("factory",0)));
+  legacyHostProgram=juce::jlimit(0,fx::bank::legacyCount-1,int(s.getProperty("legacyHostProgram",currentPreset.load()<fx::bank::legacyCount?currentPreset.load():0)));keyLocked=bool(s.getProperty("keyLocked",true));swedish=bool(s.getProperty("swedish",true));
   fx::Tuning t;t.edo(12);int n=int(s.getProperty("scalaCount",12));float octave=float(s.getProperty("scalaOctave",1200));auto notes=juce::StringArray::fromTokens(s.getProperty("scalaNotes","").toString(),",","");
   if(n>0&&n<=128&&notes.size()==n&&std::isfinite(octave)&&octave>0){t.count=n;t.octave=octave;for(int i=0;i<n;++i)t.cents[size_t(i)]=notes[i].getFloatValue();}
   {juce::SpinLock::ScopedLockType lock(scaleLock);custom=t;}

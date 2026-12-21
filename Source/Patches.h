@@ -1,5 +1,6 @@
 #pragma once
 #include "Engine.h"
+#include "BankLayout.h"
 namespace fx {
 struct Desc {const char* id;const char* name;float lo,hi,initial;const char* choices;};
 inline constexpr std::array<Desc,ParamCount> desc={{
@@ -21,14 +22,14 @@ inline constexpr std::array<Desc,ParamCount> desc={{
  {"voicemode","VOICE",0,2,2,"POLY|MONO|LEGATO"},{"glide","GLIDE",0,.5,.017,nullptr},{"master","MASTER",0,1,.80,nullptr},
  {"delaytime","DELAY / BEATS",.125,2,.75,nullptr},{"delayfb","FEEDBACK",0,.86,.27,nullptr},{"delaymix","DELAY",0,.8,.025,nullptr},{"roommix","ROOM",0,.5,.015,nullptr},{"stereo","STEREO",0,1,.06,nullptr},
  {"seqon","SEQUENCER",0,1,0,"OFF|ON"},{"rate","RATE",0,4,1,"1/8|1/16|1/32|1/4|TRIPLET"},{"length","LENGTH",1,16,16,nullptr},{"swing","SWING",0,.45,.10,nullptr},{"direction","DIRECTION",0,3,0,"FORWARD|REVERSE|PINGPONG|RANDOM"},
- {"root","KEY / MIDI",24,72,48,nullptr},{"scale","SCALE",0,7,1,"CHROMATIC|MINOR|DORIAN|PHRYGIAN|PENTATONIC|19 EDO|24 EDO|SCALA"},{"transpose","TRANSPOSE",-24,24,0,nullptr},{"seed","SEED",1,65535,1777,nullptr},{"density","DENSITY",.05,1,.48,nullptr},{"chaos","CHAOS",0,1,.12,nullptr},{"morph","MORPH",0,1,0,nullptr},{"target","MORPH PRESET",0,239,0,nullptr}
+ {"root","KEY / MIDI",24,72,48,nullptr},{"scale","SCALE",0,7,1,"CHROMATIC|MINOR|DORIAN|PHRYGIAN|PENTATONIC|19 EDO|24 EDO|SCALA"},{"transpose","TRANSPOSE",-24,24,0,nullptr},{"seed","SEED",1,65535,1777,nullptr},{"density","DENSITY",.05,1,.48,nullptr},{"chaos","CHAOS",0,1,.12,nullptr},{"morph","MORPH",0,1,0,nullptr},{"target","MORPH PRESET",0,239,0,nullptr},{"tonaltarget","TONAL TARGET",0,bank::tonalCount,0,nullptr}
 }};
 inline Settings defaults(){Settings s;for(int i=0;i<ParamCount;++i)s[i]=desc[i].initial;return s;}
 inline constexpr const char* roles[]={"WOOD TICK","SKIN THUD","RIM PULSE","DUB STAB","HOLLOW PULSE","RUBBER SEQ","TUNED PERC","INDUSTRIAL","DEEP CHORD","MUTED KEYS","DRONE","MOTION"};
 inline constexpr const char* styles[]={"BASEMENT","DETROIT","LOW DUB","WAREHOUSE","MICROTONAL"};
 inline constexpr const char* textures[]={"DRY","DRIFT","TAPE","PUSH"};
 struct Preset{std::string name;Settings sound;Pattern pattern;};
-inline Preset preset(int index){
+inline Preset legacyPreset(int index){
  index=std::max(0,std::min(239,index));int role=index/20,style=index/4%5,texture=index%4;
  Preset p;p.name=std::string(roles[role])+" / "+styles[style]+" "+textures[texture];p.sound=defaults();auto& s=p.sound;auto& a=p.pattern;
  const float cut[]={460,680,820,890,380,460,580,1050,760,1160,450,1350};
@@ -80,5 +81,13 @@ inline Preset preset(int index){
 }
 inline Settings blend(Settings a, const Settings& b,float m){
  for(int i=0;i<ArpOn;i++){if(desc[i].choices)a[i]=m>.5f?b[i]:a[i];else if(i==Cut1||i==Cut2)a[i]=std::exp(lerp(std::log(std::max(20.f,a[i])),std::log(std::max(20.f,b[i])),m));else a[i]=lerp(a[i],b[i],m);}return a;
+}
+}
+#include "TonalBank.h"
+
+namespace fx {
+inline Preset preset(int index) {
+ index=std::max(0,std::min(bank::count-1,index));
+ return index<bank::legacyCount?legacyPreset(index):tonal::make(index-bank::legacyCount);
 }
 }

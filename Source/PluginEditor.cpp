@@ -54,7 +54,7 @@ PageRows groupsFor(int page){
  if(page==0)return {{9,8,6,5},{"OSCILLATORS","COLOUR / ANALOG DRIFT","FILTER 1 / FILTER 2","FILTER MIX / CHARACTER"}};
  if(page==1)return {{8,8,10,9},{"AMP / FILTER ENVELOPES","MOD ENVELOPE / VOICE","LFO 1 / LFO 2","LFO 3 / MACROS"}};
  if(page==2)return {{6,5,10},{"CLOCK / KEY","SCALE / GENERATION","STEP PARAMETERS"}};
- return {{6,6},{"OUTPUT / SPACE","MORPH / PERFORMANCE"}};
+ return {{6,7},{"OUTPUT / SPACE","MORPH / PERFORMANCE"}};
 }
 
 }
@@ -113,7 +113,7 @@ juce::String FasvaktEditor::tr(const juce::String& text)const{
  {"KEYTRACK","TONFÖLJ"},{"AMP ATTACK","AMP ATTACK"},{"AMP DECAY","AMP AVKLING"},{"AMP SUSTAIN","AMP HÅLL"},{"AMP RELEASE","AMP SLÄPP"},{"FLT ATTACK","FLT ATTACK"},{"FLT DECAY","FLT AVKLING"},{"FLT SUSTAIN","FLT HÅLL"},{"FLT RELEASE","FLT SLÄPP"},
  {"MOD ATTACK","MOD ATTACK"},{"MOD DECAY","MOD AVKLING"},{"MOD SUSTAIN","MOD HÅLL"},{"MOD RELEASE","MOD SLÄPP"},{"MOD DEST","MOD MÅL"},{"MOD AMOUNT","MOD DJUP"},
  {"LFO 1 RATE","LFO 1 TAKT"},{"LFO 2 RATE","LFO 2 TAKT"},{"LFO 3 RATE","LFO 3 TAKT"},{"LFO 1 DEPTH","LFO 1 DJUP"},{"LFO 2 DEPTH","LFO 2 DJUP"},{"LFO 3 DEPTH","LFO 3 DJUP"},{"LFO 1 DEST","LFO 1 MÅL"},{"LFO 2 DEST","LFO 2 MÅL"},{"LFO 3 DEST","LFO 3 MÅL"},{"LFO 1 WAVE","LFO 1 VÅG"},{"LFO 2 WAVE","LFO 2 VÅG"},{"LFO 3 WAVE","LFO 3 VÅG"},
- {"OPEN","ÖPPNA"},{"SPREAD","BREDD"},{"HEAT","VÄRME"},{"SPACE","RYMD"},{"VOICE","RÖST"},{"GLIDE","GLID"},{"DELAY / BEATS","EKO / SLAG"},{"FEEDBACK","ÅTERKOPPL"},{"DELAY","EKO"},{"ROOM","RUM"},{"SEQUENCER","SEKVENS"},{"RATE","TAKT"},{"LENGTH","LÄNGD"},{"DIRECTION","RIKTNING"},{"KEY / MIDI","TONART / MIDI"},{"SCALE","SKALA"},{"TRANSPOSE","TRANSPONERA"},{"SEED","FRÖ"},{"DENSITY","TÄTHET"},{"CHAOS","KAOS"},{"MORPH PRESET","MORF PRESET"},
+ {"OPEN","ÖPPNA"},{"SPREAD","BREDD"},{"HEAT","VÄRME"},{"SPACE","RYMD"},{"VOICE","RÖST"},{"GLIDE","GLID"},{"DELAY / BEATS","EKO / SLAG"},{"FEEDBACK","ÅTERKOPPL"},{"DELAY","EKO"},{"ROOM","RUM"},{"SEQUENCER","SEKVENS"},{"RATE","TAKT"},{"LENGTH","LÄNGD"},{"DIRECTION","RIKTNING"},{"KEY / MIDI","TONART / MIDI"},{"SCALE","SKALA"},{"TRANSPOSE","TRANSPONERA"},{"SEED","FRÖ"},{"DENSITY","TÄTHET"},{"CHAOS","KAOS"},{"MORPH PRESET","MORF PRESET"},{"TONAL TARGET","TONALT MÅL"},
  {"DEGREE","TONSTEG"},{"CENTS","CENT"},{"VELOCITY","ANSLAG"},{"GATE","LÄNGD"},{"CHANCE","CHANS"},{"RATCHETS","REPRIS"},{"SLIDE","GLID"},{"CUTOFF LOCK","FILTERLÅS"},{"DRIVE LOCK","DRIVLÅS"},{"MICRO +/- STEP","MIKRO ± STEG"},
  {"SAW","SÅG"},{"PULSE","PULS"},{"SINE","SINUS"},{"TABLE","TABELL"},{"FREE","FRI"},{"RESET","OMSTART"},{"SERIES","SERIE"},{"PARALLEL","PARALLELL"},{"SPLIT","DELA"},{"TRI","TRIANGEL"},{"SQUARE","FYRKANT"},{"OFF","AV"},{"ON","PÅ"},{"CHROMATIC","KROMATISK"},{"MINOR","MOLL"},{"DORIAN","DORISK"},{"PHRYGIAN","FRYGISK"},{"PENTATONIC","PENTATONISK"},{"FORWARD","FRAMÅT"},{"REVERSE","BAKÅT"},{"PINGPONG","PINGPONG"},{"RANDOM","SLUMPA"},{"TRIPLET","TRIOL"},{"EDIT","ÄNDRA"},{"OUTPUT","UTNIVÅ"},{"ANALOG DRIFT","ANALOG SVÄV"},{"OSCILLATORS","OSCILLATORER"},{"COLOUR / ANALOG DRIFT","KLANG / ANALOG SVÄV"},{"FILTER MIX / CHARACTER","FILTERMIX / KARAKTÄR"},{"AMP / FILTER ENVELOPES","AMP / FILTERENVELOPER"},{"MOD ENVELOPE / VOICE","MODENV / RÖST"},{"LFO 3 / MACROS","LFO 3 / MAKRON"},{"CLOCK / KEY","KLOCKA / TONART"},{"SCALE / GENERATION","SKALA / GENERERING"},{"STEP PARAMETERS","STEGPARAMETRAR"},{"OUTPUT / SPACE","UTNIVÅ / RUM"},{"MORPH / PERFORMANCE","MORF / SPELNING"}
  };
@@ -124,8 +124,6 @@ juce::String FasvaktEditor::choices(const char* src)const{
 }
 void FasvaktEditor::applyPresetBrowserLanguage(){
  const bool sv=p.swedish.load();
- static constexpr const char* svFolders[]={"TRÄKLICK","SKINNSLAG","KANTSLAG","DUBSTAB","IHÅLIG PULS","GUMMISEKVENS","TONAD PERC","INDUSTRIELL","DJUPA ACKORD","DÄMPADE KEYS","DRÖNARE","RÖRELSE"};
- static_assert(std::size(svFolders)==fx::browse::folderCount);
  presetFolderLabel.setText(sv?"MAPP":"FOLDER",juce::dontSendNotification);
  presetLabel.setText(sv?"FABRIKSLJUD":"FACTORY PRESET",juce::dontSendNotification);
  presetFolder.setTitle(sv?"Presetmapp":"Preset folder");
@@ -136,7 +134,7 @@ void FasvaktEditor::applyPresetBrowserLanguage(){
  presetNext.setTitle(next);presetNext.setTooltip(next);
  presetFolder.clear(juce::dontSendNotification);
  for(int folder=0;folder<fx::browse::folderCount;++folder)
-  presetFolder.addItem(juce::String::fromUTF8(sv?svFolders[folder]:fx::roles[folder]),folder+1);
+  presetFolder.addItem(juce::String::fromUTF8(fx::browse::nameOfFolder(folder,sv)),folder+1);
  syncPresetBrowser(p.currentPreset.load());
 }
 void FasvaktEditor::syncPresetBrowser(int presetId){
@@ -146,12 +144,12 @@ void FasvaktEditor::syncPresetBrowser(int presetId){
   populatedPresetFolder=folder;
   presets.clear(juce::dontSendNotification);
   const auto first=fx::browse::firstInFolder(folder);
-  for(int id=first;id<first+fx::browse::presetsPerFolder;++id)
+  for(int id=first;id<first+fx::browse::sizeOfFolder(folder);++id)
    presets.addItem(fx::browse::nameInFolder(id),id+1);
  }
  presets.setSelectedId(presetId+1,juce::dontSendNotification);
  presetPosition.setText(juce::String(fx::browse::positionInFolder(presetId)+1)
-   +" / "+juce::String(fx::browse::presetsPerFolder),juce::dontSendNotification);
+   +" / "+juce::String(fx::browse::sizeOfFolder(folder)),juce::dontSendNotification);
 }
 void FasvaktEditor::selectBrowsePreset(int presetId){
  if(presetId<0||presetId>=fx::browse::presetCount||fx::browse::folderOf(presetId)!=presetFolder.getSelectedId()-1)
@@ -170,7 +168,7 @@ void FasvaktEditor::applyLanguage(){
  for(auto [b,name]:std::initializer_list<std::pair<juce::TextButton*,const char*>>{{&randomSound,"RND SOUND"},{&randomPattern,"RND PATTERN"},{&randomGroove,"RND GROOVE"},{&randomMod,"RND MOD"},{&variation,"VARY"},{&undo,"UNDO"},{&scala,"IMPORT .SCL"},{&keyLock,"KEY LOCK"}})b->setButtonText(tr(name));
  const char* labels[]={"01  OSCILLATOR / FILTER","02  MODULATION / VOICE","03  SEQUENCER","04  MIX / SPACE"};
  for(int i=0;i<4;++i)tabs[size_t(i)].setButtonText(tr(labels[i]));for(auto& b:stepSelect)b.setButtonText(tr("EDIT"));
- status.setText(juce::String::fromUTF8(oldLanguage?"REDO / EGEN DSP / 240 FABRIKSLJUD":"READY / OWN DSP / 240 FACTORY SOUNDS"),juce::dontSendNotification);
+ status.setText(juce::String::fromUTF8(oldLanguage?"REDO / EGEN DSP / ":"READY / OWN DSP / ")+juce::String(fx::bank::count)+(oldLanguage?" FABRIKSLJUD":" FACTORY SOUNDS"),juce::dontSendNotification);
  showPage(selectedPage);
 }
 FasvaktEditor::FasvaktEditor(FasvaktProcessor& proc):AudioProcessorEditor(proc),p(proc){
@@ -209,12 +207,12 @@ FasvaktEditor::FasvaktEditor(FasvaktProcessor& proc):AudioProcessorEditor(proc),
  for(int i=0;i<16;++i){stepToggle[i].setButtonText(juce::String(i+1));stepToggle[i].setClickingTogglesState(true);stepToggle[i].onClick=[this,i]{p.stepChange(i,0,stepToggle[i].getToggleState()?1.f:0.f);};
  stepSelect[i].setButtonText("EDIT");stepSelect[i].onClick=[this,i]{selectedStep=i;rebuildStepFields();};addChildComponent(stepToggle[i]);addChildComponent(stepSelect[i]);}
  stepTitle.setFont(juce::FontOptions(15.f,juce::Font::bold));stepTitle.setColour(juce::Label::textColourId,ink);addChildComponent(stepTitle);
- status.setFont(juce::FontOptions(11.5f));status.setColour(juce::Label::textColourId,muted);status.setText("READY / OWN DSP / FACTORY BANK 240",juce::dontSendNotification);addAndMakeVisible(status);
+ status.setFont(juce::FontOptions(11.5f));status.setColour(juce::Label::textColourId,muted);addAndMakeVisible(status);
  applyLanguage();startTimerHz(20);
 }
 FasvaktEditor::~FasvaktEditor(){stopTimer();chooser.reset();controls.clear();setLookAndFeel(nullptr);}
 void FasvaktEditor::addControl(int i){
- auto& d=fx::desc[size_t(i)];auto ptr=std::make_unique<Control>(p,d.id,tr(d.name),choices(d.choices),i==fx::Root||i==fx::Length||i==fx::Transpose||i==fx::Seed||i==fx::Target||i==fx::Cut1||i==fx::Cut2);addAndMakeVisible(*ptr);controls.push_back(std::move(ptr));
+ auto& d=fx::desc[size_t(i)];auto ptr=std::make_unique<Control>(p,d.id,tr(d.name),choices(d.choices),i==fx::Root||i==fx::Length||i==fx::Transpose||i==fx::Seed||i==fx::Target||i==fx::TonalTarget||i==fx::Cut1||i==fx::Cut2);addAndMakeVisible(*ptr);controls.push_back(std::move(ptr));
 }
 void FasvaktEditor::showPage(int page){
  selectedPage=page;controls.clear();
@@ -227,7 +225,7 @@ void FasvaktEditor::showPage(int page){
  fx::Route,fx::Balance,fx::Drive,fx::EnvAmt,fx::KeyTrack})addControl(i);}
  if(page==1){for(int i=fx::AmpA;i<=fx::ModDepth;++i)addControl(i);addControl(fx::VoiceMode);addControl(fx::Glide);for(int i=fx::Lfo1Rate;i<=fx::Lfo3Sync;++i)addControl(i);for(int i=fx::Macro1;i<=fx::Macro4;++i)addControl(i);}
  if(page==2){rebuildStepFields();}
- if(page==3){for(int i=fx::Master;i<=fx::Stereo;++i)addControl(i);addControl(fx::Morph);addControl(fx::Target);for(int i=fx::Macro1;i<=fx::Macro4;++i)addControl(i);}
+ if(page==3){for(int i=fx::Master;i<=fx::Stereo;++i)addControl(i);addControl(fx::Morph);addControl(fx::Target);addControl(fx::TonalTarget);for(int i=fx::Macro1;i<=fx::Macro4;++i)addControl(i);}
  resized();
 }
 void FasvaktEditor::rebuildStepFields(){

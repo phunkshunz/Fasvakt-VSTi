@@ -14,7 +14,11 @@ public:
  const juce::String getName()const override{return "FASVAKT";}
  bool acceptsMidi()const override{return true;}bool producesMidi()const override{return true;}bool isMidiEffect()const override{return false;}
  double getTailLengthSeconds()const override{return 5.;}
- int getNumPrograms()override{return 240;}int getCurrentProgram()override{return currentPreset.load();}void setCurrentProgram(int p)override{loadPreset(p);}
+ // Keep the 240 DAW program slots stable, including normalized automation.
+ // Tonal expansion slots live in the internal browser and in saved plugin state.
+ int getNumPrograms()override{return fx::bank::legacyCount;}
+ int getCurrentProgram()override{return legacyHostProgram.load();}
+ void setCurrentProgram(int p)override{if(p>=0&&p<fx::bank::legacyCount)loadPreset(p);}
  const juce::String getProgramName(int p)override{return fx::preset(p).name;}void changeProgramName(int,const juce::String&)override{}
  void prepareToPlay(double,int)override;void releaseResources()override{engine.reset();}
  bool isBusesLayoutSupported(const BusesLayout& layouts)const override{return layouts.getMainInputChannelSet().isDisabled()&&layouts.getMainOutputChannelSet()==juce::AudioChannelSet::stereo();}
@@ -29,7 +33,8 @@ public:
  std::atomic<bool> keyLocked{true},swedish{true};
 private:
  fx::Synth engine;
- std::array<fx::Settings,240> bank{};
+ std::array<fx::Settings,fx::bank::count> bank{};
+ std::atomic<int> legacyHostProgram{0};
  std::array<std::atomic<float>*,fx::ParamCount> parameters{};
  std::array<std::array<std::atomic<float>*,fields>,16> stepParams{};
  juce::SpinLock scaleLock;fx::Tuning custom;

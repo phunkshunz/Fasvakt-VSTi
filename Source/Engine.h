@@ -58,7 +58,7 @@ enum {A1Mode,A2Mode,A3Mode,A1Level,A2Level,A3Level,A1Tune,A2Tune,A3Tune,Pwm,Spre
  AmpA,AmpD,AmpS,AmpR,FltA,FltD,FltS,FltR,ModA,ModD,ModS,ModR,ModDest,ModDepth,
  Lfo1Rate,Lfo1Depth,Lfo1Dest,Lfo1Shape,Lfo1Sync,Lfo2Rate,Lfo2Depth,Lfo2Dest,Lfo2Shape,Lfo2Sync,Lfo3Rate,Lfo3Depth,Lfo3Dest,Lfo3Shape,Lfo3Sync,
  Macro1,Macro2,Macro3,Macro4,VoiceMode,Glide,Master,DelayTime,DelayFeedback,DelayMix,RoomMix,Stereo,
- ArpOn,Rate,Length,Swing,Direction,Root,Scale,Transpose,Seed,Density,Chaos,Morph,Target,ParamCount};
+ ArpOn,Rate,Length,Swing,Direction,Root,Scale,Transpose,Seed,Density,Chaos,Morph,Target,TonalTarget,ParamCount};
 struct Settings {
  std::array<float,ParamCount> p{};
  float& operator[](int i){return p[(size_t)i];} float operator[](int i)const{return p[(size_t)i];}
