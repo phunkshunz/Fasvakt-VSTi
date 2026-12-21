@@ -3,7 +3,7 @@ if(APPLE)
   set(CMAKE_OSX_ARCHITECTURES "x86_64" CACHE STRING "macOS architectures")
   set(CMAKE_OSX_DEPLOYMENT_TARGET "10.15" CACHE STRING "Minimum macOS")
 endif()
-project(FASVAKT VERSION 1.0.0 LANGUAGES C CXX)
+project(FASVAKT VERSION 1.0.1 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 include(CTest)
@@ -25,7 +25,7 @@ juce_add_plugin(FASVAKT COMPANY_NAME "phunkshunz" BUNDLE_ID "com.phunkshunz.fasv
  COPY_PLUGIN_AFTER_BUILD FALSE VST3_CATEGORIES Instrument Synth
  FORMATS VST3 Standalone PRODUCT_NAME "FASVAKT")
 target_sources(FASVAKT PRIVATE Source/PluginProcessor.cpp Source/PluginEditor.cpp)
-target_compile_definitions(FASVAKT PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0 FASVAKT_VERSION="1.0.0")
+target_compile_definitions(FASVAKT PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0 FASVAKT_VERSION="1.0.1")
 target_link_libraries(FASVAKT PRIVATE juce::juce_audio_utils juce::juce_dsp juce::juce_gui_basics PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
 # Pinned upstream free-audio CLAP adapter and its exact submodule revisions.
 set(CLAP_JUCE_EXTENSIONS_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)

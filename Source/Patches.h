@@ -10,7 +10,7 @@ inline constexpr std::array<Desc,ParamCount> desc={{
  {"sub","SUB",0,1,.05,nullptr},{"noise","NOISE",0,1,.01,nullptr},{"fm","FM",0,1,.0,nullptr},{"drift","DRIFT",0,1,.22,nullptr},{"resetphase","PHASE",0,1,1,"FREE|RESET"},
  {"cutoff1","CUTOFF 1",30,18000,680,nullptr},{"res1","RES 1",0,.99,.32,nullptr},{"type1","FILTER 1",0,3,0,"LP|HP|BP|NOTCH"},
  {"cutoff2","CUTOFF 2",30,18000,1800,nullptr},{"res2","RES 2",0,.99,.13,nullptr},{"type2","FILTER 2",0,3,0,"LP|HP|BP|NOTCH"},
- {"routing","ROUTING",0,2,0,"SERIES|PARALLEL|SPLIT"},{"balance","BALANCE",0,1,.5,nullptr},{"drive","DRIVE",0,1,.28,nullptr},{"filterenv","ENV DEPTH",-1,1,.45,nullptr},{"keytrack","KEYTRACK",0,1,.2,nullptr},
+ {"routing","ROUTING",0,2,0,"SERIES|PARALLEL|SPLIT"},{"balance","BALANCE",0,1,.5,nullptr},{"drive","DRIVE",0,1,.10,nullptr},{"filterenv","ENV DEPTH",-1,1,.45,nullptr},{"keytrack","KEYTRACK",0,1,.2,nullptr},
  {"attack","AMP ATTACK",.0005,3,.003,nullptr},{"decay","AMP DECAY",.005,3,.08,nullptr},{"sustain","AMP SUSTAIN",0,1,.1,nullptr},{"release","AMP RELEASE",.003,5,.05,nullptr},
  {"fattack","FLT ATTACK",.0005,3,.001,nullptr},{"fdecay","FLT DECAY",.005,3,.08,nullptr},{"fsustain","FLT SUSTAIN",0,1,.10,nullptr},{"frelease","FLT RELEASE",.003,5,.10,nullptr},
  {"mattack","MOD ATTACK",.0005,3,.008,nullptr},{"mdecay","MOD DECAY",.005,3,.23,nullptr},{"msustain","MOD SUSTAIN",0,1,.08,nullptr},{"mrelease","MOD RELEASE",.003,5,.1,nullptr},{"moddest","MOD DEST",0,4,4,"CUT 1|CUT 2|PITCH|PWM|TABLE"},{"moddepth","MOD AMOUNT",-1,1,.1,nullptr},
@@ -18,13 +18,13 @@ inline constexpr std::array<Desc,ParamCount> desc={{
  {"lfo2rate","LFO 2 RATE",.02,30,1.3,nullptr},{"lfo2depth","LFO 2 DEPTH",0,1,.08,nullptr},{"lfo2dest","LFO 2 DEST",0,4,3,"CUT 1|CUT 2|PITCH|PWM|TABLE"},{"lfo2shape","LFO 2 WAVE",0,3,1,"SINE|TRI|SAW|SQUARE"},{"lfo2sync","LFO 2 SYNC",0,1,0,"FREE|TEMPO"},
  {"lfo3rate","LFO 3 RATE",.02,30,.08,nullptr},{"lfo3depth","LFO 3 DEPTH",0,1,.05,nullptr},{"lfo3dest","LFO 3 DEST",0,4,4,"CUT 1|CUT 2|PITCH|PWM|TABLE"},{"lfo3shape","LFO 3 WAVE",0,3,1,"SINE|TRI|SAW|SQUARE"},{"lfo3sync","LFO 3 SYNC",0,1,0,"FREE|TEMPO"},
  {"macro1","OPEN",0,1,0,nullptr},{"macro2","SPREAD",0,1,0,nullptr},{"macro3","HEAT",0,1,0,nullptr},{"macro4","SPACE",0,1,0,nullptr},
- {"voicemode","VOICE",0,2,2,"POLY|MONO|LEGATO"},{"glide","GLIDE",0,.5,.017,nullptr},{"master","MASTER",0,1,.72,nullptr},
+ {"voicemode","VOICE",0,2,2,"POLY|MONO|LEGATO"},{"glide","GLIDE",0,.5,.017,nullptr},{"master","MASTER",0,1,.80,nullptr},
  {"delaytime","DELAY / BEATS",.125,2,.75,nullptr},{"delayfb","FEEDBACK",0,.86,.27,nullptr},{"delaymix","DELAY",0,.8,.025,nullptr},{"roommix","ROOM",0,.5,.015,nullptr},{"stereo","STEREO",0,1,.06,nullptr},
  {"seqon","SEQUENCER",0,1,0,"OFF|ON"},{"rate","RATE",0,4,1,"1/8|1/16|1/32|1/4|TRIPLET"},{"length","LENGTH",1,16,16,nullptr},{"swing","SWING",0,.45,.10,nullptr},{"direction","DIRECTION",0,3,0,"FORWARD|REVERSE|PINGPONG|RANDOM"},
  {"root","KEY / MIDI",24,72,48,nullptr},{"scale","SCALE",0,7,1,"CHROMATIC|MINOR|DORIAN|PHRYGIAN|PENTATONIC|19 EDO|24 EDO|SCALA"},{"transpose","TRANSPOSE",-24,24,0,nullptr},{"seed","SEED",1,65535,1777,nullptr},{"density","DENSITY",.05,1,.48,nullptr},{"chaos","CHAOS",0,1,.12,nullptr},{"morph","MORPH",0,1,0,nullptr},{"target","MORPH PRESET",0,239,0,nullptr}
 }};
 inline Settings defaults(){Settings s;for(int i=0;i<ParamCount;++i)s[i]=desc[i].initial;return s;}
-inline constexpr const char* roles[]={"WOOD TICK","FILTER HIT","RIM PULSE","DUB STAB","HOLLOW PULSE","RUBBER SEQ","TUNED PERC","INDUSTRIAL","DEEP CHORD","MUTED KEYS","DRONE","MOTION"};
+inline constexpr const char* roles[]={"WOOD TICK","SKIN THUD","RIM PULSE","DUB STAB","HOLLOW PULSE","RUBBER SEQ","TUNED PERC","INDUSTRIAL","DEEP CHORD","MUTED KEYS","DRONE","MOTION"};
 inline constexpr const char* styles[]={"BASEMENT","DETROIT","LOW DUB","WAREHOUSE","MICROTONAL"};
 inline constexpr const char* textures[]={"DRY","DRIFT","TAPE","PUSH"};
 struct Preset{std::string name;Settings sound;Pattern pattern;};
@@ -39,22 +39,31 @@ inline Preset preset(int index){
  s[A1Mode]=role==4||role==5?1:0;s[A2Mode]=role==6||role==7?4:1;s[A2Tune]=role==3||role==8?7:0;s[A3Tune]=role==3||role==8?3:12;
  s[A3Level]=(role==3||role==8)?.19f:.12f;s[A2Level]=(role==3||role==8)?.35f:.23f;
  s[Fm]=role==6?.3f:role==7?.46f:0.02f;s[Noise]=role==7?.13f:role==6?.09f:.012f;s[Pwm]=role==4?.26f:.43f;
- s[VoiceMode]=role==3||role>=8?0:2;s[EnvAmt]=role==1?.72f:.40f;s[Drive]=role==7?.67f:.24f;
- s[DelayMix]=(role==3||role==8)?.24f:role>=10?.12f:.012f;s[RoomMix]=(role==3||role>=8)?.055f:.0f;s[Stereo]=role<3?.035f:.33f;
- if(role<3||role==6||role==7){s[AmpS]=.03f;s[AmpR]=.035f;s[Type2]=2;s[Route]=1;s[Balance]=.24f;}
+ s[VoiceMode]=role==3||role>=8?0:2;s[EnvAmt]=role==1?.72f:.40f;s[Drive]=role==7?.28f:.07f;
+ s[DelayMix]=(role==3||role==8)?.16f:role>=10?.12f:.012f;s[RoomMix]=(role==3||role>=8)?.055f:.0f;s[Stereo]=role<3?.035f:.33f;
+ // Individual role architectures. Short dry hits are intentionally clean;
+ // each voice has its own pitch/body/noise structure, not merely cutoff offsets.
+ if(role==0){s[A1Mode]=1;s[A1Level]=.43f;s[A1Tune]=12;s[A2Mode]=2;s[A2Level]=.17f;s[A2Tune]=7;s[A3Level]=0;s[Noise]=.28f;s[Sub]=0;s[Pwm]=.16f;s[Cut1]=490;s[Cut2]=3400;s[Type1]=2;s[Type2]=0;s[Res1]=.52f;s[AmpD]=.028f;s[FltD]=.021f;s[AmpR]=.032f;s[EnvAmt]=.14f;}
+ if(role==1){s[A1Mode]=2;s[A1Tune]=-5;s[A1Level]=.77f;s[A2Mode]=2;s[A2Level]=.23f;s[A2Tune]=7;s[A3Level]=0;s[Noise]=.08f;s[Sub]=0;s[Cut1]=350;s[Cut2]=1600;s[Type1]=0;s[Type2]=0;s[Res1]=.19f;s[AmpD]=.092f;s[FltD]=.075f;s[AmpR]=.072f;s[ModDest]=2;s[ModDepth]=.48f;s[ModA]=.001f;s[ModD]=.025f;s[ModS]=0;s[EnvAmt]=.13f;}
+ if(role==2){s[A1Mode]=1;s[A1Tune]=7;s[A1Level]=.63f;s[A2Mode]=4;s[A2Level]=.20f;s[A2Tune]=12;s[A3Level]=0;s[Noise]=.19f;s[Sub]=0;s[Pwm]=.22f;s[Cut1]=850;s[Cut2]=4200;s[Type1]=1;s[Type2]=0;s[Res1]=.3f;s[AmpD]=.031f;s[FltD]=.017f;s[AmpR]=.028f;s[EnvAmt]=.13f;}
+ if(role==4){s[A1Mode]=1;s[A1Level]=.72f;s[A2Mode]=2;s[A2Level]=.25f;s[A3Level]=0;s[Noise]=.005f;s[Sub]=0;s[Cut1]=630;s[Cut2]=1800;s[EnvAmt]=.22f;s[Res1]=.24f;s[Pwm]=.38f;s[AmpD]=.17f;s[AmpR]=.085f;}
+ if(role==6){s[A1Mode]=2;s[A1Level]=.54f;s[A2Mode]=2;s[A2Level]=.43f;s[A2Tune]=7;s[A3Level]=0;s[Sub]=0;s[Fm]=.58f;s[Noise]=.09f;s[Cut1]=940;s[Cut2]=2900;s[Type1]=2;s[Res1]=.25f;s[AmpD]=.058f;s[AmpR]=.042f;s[ModDest]=2;s[ModDepth]=.21f;s[ModD]=.019f;s[ModS]=0;}
+ if(role==7){s[A1Mode]=4;s[A1Level]=.28f;s[A2Mode]=2;s[A2Level]=.36f;s[A2Tune]=11;s[A3Level]=0;s[Noise]=.41f;s[Sub]=0;s[Fm]=.37f;s[Cut1]=1350;s[Cut2]=3800;s[Type1]=2;s[Res1]=.31f;s[AmpD]=.039f;s[AmpR]=.038f;s[EnvAmt]=.19f;}
+ if(role<3||role==6||role==7){s[AmpS]=.012f;s[Route]=0;}
+ if(role==6||role==7){s[Route]=1;s[Balance]=.52f;s[Type2]=0;s[Cut2]=role==6?1600.f:2200.f;}
  if(role==10){s[AmpA]=.15f;s[AmpD]=.95f;s[AmpR]=.63f;s[AmpS]=.68f;s[Lfo2Depth]=.23f;}
  if(role==11){s[A1Mode]=4;s[A2Mode]=3;s[Table]=.3f;s[Lfo3Rate]=.17f;s[Lfo3Depth]=.43f;}
  switch(style){
- case 0:s[Cut1]*=.83f;s[Drive]+=.12f;s[Swing]=.09f;break;
+ case 0:s[Cut1]*=.83f;s[Drive]+=.025f;s[Swing]=.09f;break;
  case 1:s[Cut1]*=1.27f;s[EnvAmt]*=1.14f;s[Swing]=.17f;s[Scale]=2;s[Glide]=.034f;break;
  case 2:s[Cut1]*=.72f;s[DelayMix]=std::max(.18f,s[DelayMix]);s[DelayFeedback]=.44f;s[DelayTime]=.75f;s[Swing]=.05f;break;
- case 3:s[Drive]=clamp(s[Drive]+.26f,0,1);s[Res1]=clamp(s[Res1]+.09f,0,.96f);s[Cut1]*=1.13f;s[Scale]=3;s[Swing]=.045f;break;
+ case 3:s[Drive]=clamp(s[Drive]+.10f,0,1);s[Res1]=clamp(s[Res1]+.09f,0,.96f);s[Cut1]*=1.13f;s[Scale]=3;s[Swing]=.045f;break;
  case 4:s[Scale]=5;s[Lfo1Rate]=.25f;s[Lfo1Depth]=.22f;s[Lfo1Sync]=1;s[Swing]=.12f;break;
  }
  switch(texture){
  case 0:s[Drift]=.06f;s[Noise]*=.5f;break;
  case 1:s[Drift]=.61f;s[Lfo2Depth]=.19f;s[Pwm]=clamp(s[Pwm]-.13f,.08f,.9f);s[Glide]=.046f;break;
- case 2:s[Cut2]*=.74f;s[Drive]=clamp(s[Drive]+.11f,0,1);s[DelayFeedback]=.36f;s[DelayMix]=std::max(.065f,s[DelayMix]);s[AmpD]*=1.15f;break;
+ case 2:s[Cut2]*=.74f;s[Drive]=clamp(s[Drive]+.055f,0,1);s[DelayFeedback]=.36f;s[DelayMix]=std::max(.065f,s[DelayMix]);s[AmpD]*=1.15f;break;
  case 3:s[Cut1]*=1.38f;s[EnvAmt]=clamp(s[EnvAmt]+.1f,-1,1);s[Res1]=clamp(s[Res1]+.1f,0,.95f);s[AmpD]*=.75f;s[Sub]*=.82f;break;
  }
  s[ArpOn]=0;s[Seed]=1777+index*17;s[Length]=(role==5&&style==3)?13:16;

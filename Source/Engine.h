@@ -12,6 +12,7 @@ constexpr float pi=3.14159265358979323846f;
 inline float clamp(float x,float lo,float hi){return std::max(lo,std::min(hi,x));}
 inline float lerp(float a,float b,float t){return a+(b-a)*t;}
 inline float sat(float x){return x/(1.f+std::abs(x));}
+inline float softKnee(float x){float a=std::abs(x);if(a<=.82f)return x;return std::copysign(.82f+.15f*std::tanh((a-.82f)/.15f),x);}
 inline float hz(float n){return 440.f*std::exp2((n-69.f)/12.f);}
 inline float wrap(float x){return x-std::floor(x);}
 inline float blep(float p,float dt){ if(p<dt){float t=p/dt;return t+t-t*t-1;}if(p>1-dt){float t=(p-1)/dt;return t*t+t+t+1;}return 0;}
@@ -37,7 +38,11 @@ struct Filter {
  void clear(){s1=s2=0;}
  float tick(float x,float cutoff,float resonance,float sr,int type,float drive){
   float g=std::tan(pi*clamp(cutoff,20,sr*.4f)/sr),k=2.f-1.92f*clamp(resonance,0.f,.99f);
-  x=std::tanh(x*(1.f+drive*3));
+  const float d=clamp(drive,0.f,1.f);
+  const float gain=1.f+2.f*d;
+  // Drive zero is an actually clean filter. Normalized nonlinear transfer preserves
+  // fine transient shape at modest drive and avoids repeated tanh compression.
+  x=lerp(x,std::tanh(x*gain)/gain,d*.90f);
   float a=1.f/(1.f+g*(g+k)),v1=a*(s1+g*(x-s2)),v2=s2+g*v1;
   s1=clamp(2*v1-s1,-6,6);s2=clamp(2*v2-s2,-6,6);
   if(type==1)return x-k*v1-v2; if(type==2)return v1; if(type==3)return x-k*v1;return v2;
@@ -98,32 +103,34 @@ struct WaveBank {
   }
  }}
  float tick(float p,float f,float sr,float shape)const{
-   int maxH=std::max(1,int(sr*.45f/f));int level=0;while(level<levels-1&&(1<<(level+1))<=maxH)++level;
+   float maxH=std::max(1.f,sr*.43f/f);int level=0;while(level<levels-1&&(1<<(level+1))<=maxH)++level;
    float t=clamp(shape,0.f,1.f)*(frames-1);int i=std::min(frames-2,int(t));float ph=wrap(p)*tableSize;int x=std::min(tableSize-1,int(ph));float a=ph-x;
-   auto& f0=data[size_t(i)][size_t(level)];auto& f1=data[size_t(i+1)][size_t(level)];
-   return lerp(lerp(f0[size_t(x)],f0[size_t(x+1)],a),lerp(f1[size_t(x)],f1[size_t(x+1)],a),t-i);
+   auto sample=[&](int lev){auto& f0=data[size_t(i)][size_t(lev)];auto& f1=data[size_t(i+1)][size_t(lev)];return lerp(lerp(f0[size_t(x)],f0[size_t(x+1)],a),lerp(f1[size_t(x)],f1[size_t(x+1)],a),t-i);};
+   if(level==0)return sample(0);
+   float mip=clamp(maxH/float(1<<level)-1,0.f,1.f);return lerp(sample(level-1),sample(level),mip);
+
  }
 };
 inline const WaveBank& waves(){static const WaveBank b;return b;}
 struct Osc {
- float p=0,q=0,r=0;
+ float p=0,q=0,r=0,previous=0;
  float tick(float f,float sr,int mode,float pw,float spread,float table,float fm){
-   f=clamp(f,1,sr*.42f);float dt=f/sr;p=wrap(p+dt);q=wrap(q+dt*(1+.013f*spread));r=wrap(r+dt*(1-.013f*spread));float phase=wrap(p+fm);
-   if(mode==0)return 2*phase-1-blep(phase,dt);
-   if(mode==1)return (phase<pw?1.f:-1.f)+blep(phase,dt)-blep(wrap(phase-pw),dt);
+   f=clamp(f,1,sr*.42f);float dt=f/sr;p=wrap(p+dt);q=wrap(q+dt*(1+.013f*spread));r=wrap(r+dt*(1-.013f*spread));float phase=wrap(p+fm);float slope=std::abs(wrap(phase-previous+.5f)-.5f);previous=phase;float band=clamp(slope,dt*.35f,.48f);
+   if(mode==0)return 2*phase-1-blep(phase,band);
+   if(mode==1)return (phase<pw?1.f:-1.f)+blep(phase,band)-blep(wrap(phase-pw),band);
    if(mode==2)return std::sin(2*pi*phase);
    if(mode==3)return ((2*phase-1-blep(phase,dt))+(2*q-1-blep(q,dt))+(2*r-1-blep(r,dt)))/3.f;
    return waves().tick(phase,f,sr,table);
  }
 };
 struct Voice{
- std::array<Osc,3> osc{};Filter f1,f2;Env amp,filter,mod;float current=60,target=60,velocity=1,subPhase=0,driftPhase=0,pan=0,lock=-1,driveLock=-1;
+ std::array<Osc,3> osc{};Filter f1,f2;Env amp,filter,mod;float current=60,target=60,velocity=1,subPhase=0,driftPhase=0,pan=0,lock=-1,driveLock=-1,cutSmooth1=0,cutSmooth2=0,driveSmooth=0;
  int key=-1;uint64_t age=0;bool internal=false;
  bool active()const{return amp.stage!=Env::off;}
  void start(float n,int k,float vel,uint64_t ag,bool isInternal,bool legato,bool reset,float cLock,float dLock){
   bool was=active();key=k;velocity=vel;age=ag;internal=isInternal;target=n;lock=cLock;driveLock=dLock;
   if(!was||!legato||amp.stage==Env::release){if(!was)current=n;amp.on(!was);filter.on(!was);mod.on(!was);}
-  if(reset&&!was){for(auto& o:osc)o={};subPhase=0;f1.clear();f2.clear();}
+  if(!was){cutSmooth1=0;cutSmooth2=0;driveSmooth=0;if(reset){for(auto& o:osc)o={};subPhase=0;f1.clear();f2.clear();}}
  }
  void stop(){amp.stop();filter.stop();mod.stop();}
 };
@@ -223,18 +230,24 @@ public:
       auto modTo=[&](int dest){return modAt(dest)+(int(state[ModDest])==dest?me*state[ModDepth]:0);};
       float glide=state[Glide];v.current+=glide>0.001f?(v.target-v.current)*(1-std::exp(-1.f/(sr*glide))):v.target-v.current;
       v.driftPhase=wrap(v.driftPhase+.27f/sr);float drift=.055f*state[Drift]*std::sin(2*pi*v.driftPhase+float(v.age%100));
-      float n=v.current+bend+drift+modTo(2)*.7f;float f=hz(n);
+      float envPitch=int(state[ModDest])==2?me*state[ModDepth]*18.f:0.f;
+      float n=v.current+bend+drift+modAt(2)*.7f+envPitch;float f=hz(n);
       float pw=clamp(state[Pwm]+.18f*modTo(3),.05f,.95f);
       float spread=clamp(state[Spread]+state[Macro2]*.5f,0,1);
       float table=clamp(state[Table]+modTo(4)*.3f,0,1);
       float x1=v.osc[0].tick(f*std::exp2(state[A1Tune]/12),sr,int(state[A1Mode]),pw,spread,table,0)*state[A1Level];
-      float x2=v.osc[1].tick(f*std::exp2(state[A2Tune]/12),sr,int(state[A2Mode]),pw,spread,table,x1*state[Fm]*.12f)*state[A2Level];
+      float fmSine=std::sin(2*pi*v.osc[0].p)*state[A1Level]*state[Fm]*.14f;
+      float x2=v.osc[1].tick(f*std::exp2(state[A2Tune]/12),sr,int(state[A2Mode]),pw,spread,table,fmSine)*state[A2Level];
       float x3=v.osc[2].tick(f*std::exp2(state[A3Tune]/12),sr,int(state[A3Mode]),pw,spread,table,0)*state[A3Level];
       v.subPhase=wrap(v.subPhase+f*.5f/sr);float sub=std::sin(2*pi*v.subPhase)*state[Sub],noise=(rng.get()*2-1)*state[Noise]*.3f;
       float damp=v.lock>=0?v.lock:smoothCut1;
       float cut1=damp*std::exp2(e*state[EnvAmt]*5.f+state[Macro1]*3.f+modTo(0)*2.f+(n-48)*state[KeyTrack]/12.f);
       float cut2=smoothCut2*std::exp2(e*state[EnvAmt]*2.f+modTo(1)*2.f);
       float drive=clamp((v.driveLock>=0?v.driveLock:state[Drive])+state[Macro3]*.35f,0,1);
+      const float smoothing=.012f; // ~0.9 ms at 96 kHz: removes hard control steps without blunting attacks.
+      if(v.cutSmooth1<=0){v.cutSmooth1=cut1;v.cutSmooth2=cut2;v.driveSmooth=drive;}
+      else {v.cutSmooth1+=smoothing*(cut1-v.cutSmooth1);v.cutSmooth2+=smoothing*(cut2-v.cutSmooth2);v.driveSmooth+=smoothing*(drive-v.driveSmooth);}
+      cut1=v.cutSmooth1;cut2=v.cutSmooth2;drive=v.driveSmooth;
       float x=(x1+x2+x3+sub+noise)*.66f,s1=0,s2=0;int route=int(state[Route]);
       if(route==2){s1=v.f1.tick((x1+sub)*.8f,cut1,state[Res1],sr,int(state[Type1]),drive);s2=v.f2.tick((x2+x3+noise)*.8f,cut2,state[Res2],sr,int(state[Type2]),drive);}
       else{s1=v.f1.tick(x,cut1,state[Res1],sr,int(state[Type1]),drive);s2=v.f2.tick(route==0?s1:x,cut2,state[Res2],sr,int(state[Type2]),drive);}
@@ -248,10 +261,10 @@ public:
   if(!delayL.empty()){
     float secs=clamp(state[DelayTime]*60.f/std::max(bpm,20.f),.01f,2.f);size_t d=std::max(size_t(1),std::min(delayL.size()-1,size_t(secs*sampleRate)));
     size_t i=(delayPos+delayL.size()-d)%delayL.size();delayDampL+=.07f*(delayL[i]-delayDampL);delayDampR+=.07f*(delayR[i]-delayDampR);
-    float fb=clamp(state[DelayFeedback],0,.86f);delayL[delayPos]=std::tanh(l+delayDampR*fb);delayR[delayPos]=std::tanh(r+delayDampL*fb);
+    float fb=clamp(state[DelayFeedback],0,.86f);delayL[delayPos]=softKnee(l+delayDampR*fb);delayR[delayPos]=softKnee(r+delayDampL*fb);
     delayPos=(delayPos+1)%delayL.size();float mix=clamp(state[DelayMix]+state[Macro4]*.32f,0,.8f);l=lerp(l,delayDampL,mix);r=lerp(r,delayDampR,mix);
   }
-  l=std::tanh(l*state[Master]*1.8f)*.92f;r=std::tanh(r*state[Master]*1.8f)*.92f;
+  l=softKnee(l*state[Master]*1.4f);r=softKnee(r*state[Master]*1.4f);
  }
 };
 }

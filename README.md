@@ -1,4 +1,4 @@
-# FASVAKT 1.0.0 – Hybridinstrument
+# FASVAKT 1.0.1 – Hybridinstrument
 Egen DSP, inget samplat eller kopierat ljud. Framför allt korta, mörka
 rytmiska syntslag, organiska perkussiva rörelser och dub-stabs för minimal techno.
 240 fabriksrecept, 12 ljudroller × 5 karaktärer × 4 variationer. Spela MIDI eller
@@ -7,7 +7,7 @@ cent, velocity, gate, sannolikhet, 1–4 ratchets, slide, individuell mikrotimin
 (Cutoff/Drive: −1 = av). Scala .scl, 19 och 24 EDO och tonartslås.
 Separat rollstyrd randomisering för Sound, Pattern, Groove och Modulation, plus Vary/Undo. DENSITY formar repetitiva fyra-stegsceller; CHAOS låter enstaka accenter muteras mjukt vid sista takten i fyrataktsfrasen. Tonarten och skalan låses.
 Gränssnittet är skalbart, med sparad SV/EN-knapp. MORPH blandar nuvarande ljud med valfri av de 240 fabriksrecepten. Sequencer-MIDI-utgång skickar närmaste halvton; mikrotonaliteten renderas i den egna ljudmotorn.
-Två oberoende filter, serial/parallel/split, tre oscillatorer, sub/noise,
+Ren grundsignal, valbar kontrollerad drive, mjuka parameterövergångar och rundad slutbegränsning. Två oberoende filter, serial/parallel/split, tre oscillatorer, sub/noise,
 klassisk syntes, hypersaw, puls, mipmappad, bandbegränsad wavetable-morph,
 FM genom fasmodulation, tre ADSR, tre LFO:er med fria/tempo-synkroniserade hastigheter, fyra vågformer och valbara modulationsdestinationer, makron, delay och reverb.
 
