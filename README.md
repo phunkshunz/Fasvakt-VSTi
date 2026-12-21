@@ -1,7 +1,10 @@
-# FASVAKT 1.0.2 – Hybridinstrument
+# FASVAKT 1.0.3 – Hybridinstrument
 Egen DSP, inget samplat eller kopierat ljud. Framför allt korta, mörka
 rytmiska syntslag, organiska perkussiva rörelser och dub-stabs för minimal techno.
-240 fabriksrecept, 12 ljudroller × 5 karaktärer × 4 variationer. Spela MIDI eller
+240 fabriksrecept i 12 ljudmappar (20 ljud per mapp). Välj mapp och ljud
+högst upp, eller bläddra med **‹ / ›**. Pilarna går runt i den valda mappen,
+inte vidare till nästa. Egna presets sparas som tidigare i din DAW.
+Spela MIDI eller
 slå på den 16-stegs host-synkroniserade sequencern. Varje steg kan ha egna toner,
 cent, velocity, gate, sannolikhet, 1–4 ratchets, slide, individuell mikrotiming och två parameterlås
 (Cutoff/Drive: −1 = av). Scala .scl, 19 och 24 EDO och tonartslås.

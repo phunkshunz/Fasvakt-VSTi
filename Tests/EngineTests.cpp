@@ -1,10 +1,20 @@
-#include "../Source/Patches.h"
+#include "../Source/PresetBrowser.h"
 #include <iostream>
 #include <set>
 #include <sstream>
 #include <stdexcept>
 #define CHECK(x) if(!(x))throw std::runtime_error(#x)
 int main(){
+ for(int folder=0;folder<fx::browse::folderCount;++folder){
+  const int first=fx::browse::firstInFolder(folder),last=first+fx::browse::presetsPerFolder-1;
+  CHECK(fx::browse::step(first,false)==last&&fx::browse::step(last,true)==first);
+  for(int id=first;id<=last;++id){
+   CHECK(fx::browse::folderOf(id)==folder);
+   CHECK(fx::browse::folderOf(fx::browse::step(id,true))==folder);
+   CHECK(fx::browse::step(fx::browse::step(id,true),false)==id);
+   CHECK(fx::preset(id).name==std::string(fx::roles[folder])+" / "+fx::browse::nameInFolder(id));
+  }
+ }
  fx::Tuning custom;custom.edo(19);CHECK(std::abs(custom.degree(19)-1200)<.001f);CHECK(std::abs(custom.degree(-1)+1200.f/19)<.002f);
  CHECK(std::abs(fx::noteForDegree(48,6,1,custom)-48.5f)<.001f);CHECK(fx::noteForDegree(48,1,2,custom)==51);
  CHECK(fx::Tuning::parse("!comment\nPelagic\n5\n200.0\n5/4\n3/2\n1000.0\n2/1\n",custom));CHECK(custom.count==5&&std::abs(custom.degree(5)-1200)<.01f);

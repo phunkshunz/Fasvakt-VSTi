@@ -15,7 +15,14 @@ private:
   std::unique_ptr<APVTS::SliderAttachment> sa;std::unique_ptr<APVTS::ComboBoxAttachment> ca;bool isChoice=false;
  };
  FasvaktProcessor& p;Look look;
- juce::ComboBox presets;
+ juce::ComboBox presetFolder,presets;
+ juce::TextButton presetPrevious,presetNext;
+ juce::Label presetFolderLabel,presetLabel,presetPosition;
+ int populatedPresetFolder=-1;
+ void applyPresetBrowserLanguage();
+ void syncPresetBrowser(int presetId);
+ void selectBrowsePreset(int presetId);
+ void browsePreset(bool forward);
  juce::TextButton randomSound{"RND SOUND"},randomPattern{"RND PATTERN"},randomGroove{"RND GROOVE"},randomMod{"RND MOD"},variation{"VARY"},undo{"UNDO"},scala{"IMPORT .SCL"},keyLock{"KEY LOCK"},language{"SV / EN"};
  std::array<juce::TextButton,4> tabs;
  std::vector<std::unique_ptr<Control>> controls;

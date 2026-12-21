@@ -1,4 +1,5 @@
 #include "PluginEditor.h"
+#include "PresetBrowser.h"
 namespace {
 const auto cream=juce::Colour::fromRGB(235,230,218),panel=juce::Colour::fromRGB(242,238,228),ink=juce::Colour::fromRGB(30,34,32),muted=juce::Colour::fromRGB(99,101,90),accent=juce::Colour::fromRGB(22,142,136),line=juce::Colour::fromRGB(188,183,170),steel=juce::Colour::fromRGB(54,58,56);
 enum class MeterUnit {scalar,integer,percent,hz,time,semitone,cents,beats,cutoffLock,driveLock,micro};
@@ -121,8 +122,51 @@ juce::String FasvaktEditor::tr(const juce::String& text)const{
 juce::String FasvaktEditor::choices(const char* src)const{
  if(!src)return {};auto tokens=juce::StringArray::fromTokens(src,"|","");for(auto& it:tokens)it=tr(it);return tokens.joinIntoString("|");
 }
+void FasvaktEditor::applyPresetBrowserLanguage(){
+ const bool sv=p.swedish.load();
+ static constexpr const char* svFolders[]={"TRÄKLICK","SKINNSLAG","KANTSLAG","DUBSTAB","IHÅLIG PULS","GUMMISEKVENS","TONAD PERC","INDUSTRIELL","DJUPA ACKORD","DÄMPADE KEYS","DRÖNARE","RÖRELSE"};
+ static_assert(std::size(svFolders)==fx::browse::folderCount);
+ presetFolderLabel.setText(sv?"MAPP":"FOLDER",juce::dontSendNotification);
+ presetLabel.setText(sv?"FABRIKSLJUD":"FACTORY PRESET",juce::dontSendNotification);
+ presetFolder.setTitle(sv?"Presetmapp":"Preset folder");
+ presets.setTitle(sv?"Välj fabriksljud":"Choose factory preset");
+ const auto previous=juce::String::fromUTF8(sv?"Föregående ljud i mappen":"Previous preset in folder");
+ const auto next=juce::String::fromUTF8(sv?"Nästa ljud i mappen":"Next preset in folder");
+ presetPrevious.setTitle(previous);presetPrevious.setTooltip(previous);
+ presetNext.setTitle(next);presetNext.setTooltip(next);
+ presetFolder.clear(juce::dontSendNotification);
+ for(int folder=0;folder<fx::browse::folderCount;++folder)
+  presetFolder.addItem(juce::String::fromUTF8(sv?svFolders[folder]:fx::roles[folder]),folder+1);
+ syncPresetBrowser(p.currentPreset.load());
+}
+void FasvaktEditor::syncPresetBrowser(int presetId){
+ const auto folder=fx::browse::folderOf(presetId);
+ presetFolder.setSelectedId(folder+1,juce::dontSendNotification);
+ if(populatedPresetFolder!=folder){
+  populatedPresetFolder=folder;
+  presets.clear(juce::dontSendNotification);
+  const auto first=fx::browse::firstInFolder(folder);
+  for(int id=first;id<first+fx::browse::presetsPerFolder;++id)
+   presets.addItem(fx::browse::nameInFolder(id),id+1);
+ }
+ presets.setSelectedId(presetId+1,juce::dontSendNotification);
+ presetPosition.setText(juce::String(fx::browse::positionInFolder(presetId)+1)
+   +" / "+juce::String(fx::browse::presetsPerFolder),juce::dontSendNotification);
+}
+void FasvaktEditor::selectBrowsePreset(int presetId){
+ if(presetId<0||presetId>=fx::browse::presetCount||fx::browse::folderOf(presetId)!=presetFolder.getSelectedId()-1)
+  return;
+ p.loadPreset(presetId);
+ syncPresetBrowser(presetId);
+}
+void FasvaktEditor::browsePreset(bool forward){
+ // The displayed selection owns the next/previous action even if the host
+ // just refreshed project state and the editor timer has not run yet.
+ const auto presetId=presets.getSelectedId()-1;
+ if(presetId>=0)selectBrowsePreset(fx::browse::step(presetId,forward));
+}
 void FasvaktEditor::applyLanguage(){
- oldLanguage=p.swedish.load();language.setButtonText(oldLanguage?"SV / EN":"EN / SV");
+ oldLanguage=p.swedish.load();language.setButtonText(oldLanguage?"SV / EN":"EN / SV");applyPresetBrowserLanguage();
  for(auto [b,name]:std::initializer_list<std::pair<juce::TextButton*,const char*>>{{&randomSound,"RND SOUND"},{&randomPattern,"RND PATTERN"},{&randomGroove,"RND GROOVE"},{&randomMod,"RND MOD"},{&variation,"VARY"},{&undo,"UNDO"},{&scala,"IMPORT .SCL"},{&keyLock,"KEY LOCK"}})b->setButtonText(tr(name));
  const char* labels[]={"01  OSCILLATOR / FILTER","02  MODULATION / VOICE","03  SEQUENCER","04  MIX / SPACE"};
  for(int i=0;i<4;++i)tabs[size_t(i)].setButtonText(tr(labels[i]));for(auto& b:stepSelect)b.setButtonText(tr("EDIT"));
@@ -131,8 +175,29 @@ void FasvaktEditor::applyLanguage(){
 }
 FasvaktEditor::FasvaktEditor(FasvaktProcessor& proc):AudioProcessorEditor(proc),p(proc){
  setLookAndFeel(&look);setResizable(true,true);setResizeLimits(940,620,1650,1000);setSize(1120,700);
- for(int i=0;i<240;++i)presets.addItem(fx::preset(i).name,i+1);
- presets.setSelectedId(p.currentPreset.load()+1,juce::dontSendNotification);presets.onChange=[this]{p.loadPreset(presets.getSelectedId()-1);};addAndMakeVisible(presets);
+ presetFolder.setComponentID("preset-folder");presets.setComponentID("preset-choice");
+ presetFolder.setScrollWheelEnabled(false);presets.setScrollWheelEnabled(false);
+ presetFolder.onChange=[this]{
+  const auto id=presetFolder.getSelectedId();
+  if(id>0&&id<=fx::browse::folderCount)selectBrowsePreset(fx::browse::firstInFolder(id-1));
+ };
+ presets.onChange=[this]{selectBrowsePreset(presets.getSelectedId()-1);};
+ addAndMakeVisible(presetFolder);addAndMakeVisible(presets);
+ presetPrevious.setComponentID("preset-previous");presetNext.setComponentID("preset-next");
+ presetPrevious.setButtonText(juce::String::charToString(0x2039));
+ presetNext.setButtonText(juce::String::charToString(0x203a));
+ presetPrevious.onClick=[this]{browsePreset(false);};
+ presetNext.onClick=[this]{browsePreset(true);};
+ for(auto* button:{&presetPrevious,&presetNext}){
+  button->setColour(juce::TextButton::buttonColourId,steel.brighter(.22f));
+  addAndMakeVisible(button);
+ }
+ presetPosition.setComponentID("preset-position");
+ for(auto* label:{&presetFolderLabel,&presetLabel,&presetPosition}){
+  label->setFont(juce::FontOptions(10.5f,juce::Font::bold));label->setColour(juce::Label::textColourId,cream);
+  label->setInterceptsMouseClicks(false,false);addAndMakeVisible(label);
+ }
+ presetPosition.setJustificationType(juce::Justification::centredRight);
  std::array<juce::TextButton*,9> buttons={&randomSound,&randomPattern,&randomGroove,&randomMod,&variation,&undo,&scala,&keyLock,&language};
  for(auto* b:buttons)addAndMakeVisible(b);
  randomSound.onClick=[this]{p.randomize(0);};randomPattern.onClick=[this]{p.randomize(1);};randomGroove.onClick=[this]{p.randomize(2);};randomMod.onClick=[this]{p.randomize(3);};variation.onClick=[this]{p.randomize(4);};undo.onClick=[this]{p.undoChange();};
@@ -190,11 +255,25 @@ void FasvaktEditor::paint(juce::Graphics& g){
  }
 
  g.setColour(ink);g.setFont(juce::FontOptions(12.f,juce::Font::bold));g.drawText("VST3 / CLAP  /  v" FASVAKT_VERSION,getWidth()-206,getHeight()-30,194,20,juce::Justification::centredRight);
- auto meterRect=juce::Rectangle<int>(getWidth()-398,22,126,11);g.setColour(steel);g.fillRect(meterRect);g.setColour(accent.brighter(.25f));g.fillRect(meterRect.withWidth(int(meterRect.getWidth()*juce::jlimit(0.f,1.f,p.meter.load()))));
- g.setColour(cream);g.setFont(juce::FontOptions(10.f));g.drawText(tr("OUTPUT"),getWidth()-398,5,126,16,juce::Justification::centredLeft);
+ auto meterRect=juce::Rectangle<int>(getWidth()-362,22,90,11);g.setColour(steel);g.fillRect(meterRect);g.setColour(accent.brighter(.25f));g.fillRect(meterRect.withWidth(int(meterRect.getWidth()*juce::jlimit(0.f,1.f,p.meter.load()))));
+ g.setColour(cream);g.setFont(juce::FontOptions(10.f));g.drawText(tr("OUTPUT"),getWidth()-362,5,90,16,juce::Justification::centredLeft);
 }
 void FasvaktEditor::resized(){
- auto w=getWidth();presets.setBounds(220,15,std::max(220,w-635),32);language.setBounds(w-264,15,70,32);keyLock.setBounds(w-189,15,88,32);scala.setBounds(w-95,15,84,32);
+ const auto w=getWidth();
+ auto browser=juce::Rectangle<int>(220,22,w-590,30);
+ auto folderBounds=browser.removeFromLeft(juce::jlimit(110,171,browser.getWidth()*2/5));
+ presetFolder.setBounds(folderBounds);
+ presetFolderLabel.setBounds(folderBounds.withY(5).withHeight(16));
+ browser.removeFromLeft(7);
+ presetPrevious.setBounds(browser.removeFromLeft(30));
+ browser.removeFromLeft(3);
+ presetNext.setBounds(browser.removeFromRight(30));
+ browser.removeFromRight(3);
+ presets.setBounds(browser);
+ auto captions=browser.withY(5).withHeight(16);
+ presetPosition.setBounds(captions.removeFromRight(49));
+ presetLabel.setBounds(captions);
+ language.setBounds(w-264,15,70,32);keyLock.setBounds(w-189,15,88,32);scala.setBounds(w-95,15,84,32);
  std::array<juce::TextButton*,6> rand={&randomSound,&randomPattern,&randomGroove,&randomMod,&variation,&undo};
  int rw=(w-24)/6;for(int i=0;i<6;++i)rand[i]->setBounds(12+i*rw,72,rw-5,24);
  int tw=(w-24)/4;for(int i=0;i<4;++i)tabs[i].setBounds(12+i*tw,103,tw-5,24);
@@ -214,8 +293,8 @@ void FasvaktEditor::resized(){
 }
 void FasvaktEditor::timerCallback(){
  if(oldLanguage!=p.swedish.load())applyLanguage();
- if(presets.getSelectedId()!=p.currentPreset.load()+1)presets.setSelectedId(p.currentPreset.load()+1,juce::dontSendNotification);
+ if(const auto id=p.currentPreset.load();presets.getSelectedId()!=id+1)syncPresetBrowser(id);
  keyLock.setToggleState(p.keyLocked.load(),juce::dontSendNotification);
  if(selectedPage==2)for(int i=0;i<16;++i){stepToggle[i].setToggleState(p.stepValue(i,0)>.5f,juce::dontSendNotification);stepSelect[i].setToggleState(i==selectedStep,juce::dontSendNotification);stepToggle[i].setColour(juce::TextButton::buttonOnColourId,i==p.displayStep.load()?accent.brighter(.55f):accent);}
- repaint(juce::Rectangle<int>(getWidth()-403,0,136,62));
+ repaint(juce::Rectangle<int>(getWidth()-367,0,100,62));
 }
