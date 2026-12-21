@@ -1,12 +1,77 @@
 #include "PluginEditor.h"
 namespace {
 const auto cream=juce::Colour::fromRGB(235,230,218),panel=juce::Colour::fromRGB(242,238,228),ink=juce::Colour::fromRGB(30,34,32),muted=juce::Colour::fromRGB(99,101,90),accent=juce::Colour::fromRGB(22,142,136),line=juce::Colour::fromRGB(188,183,170),steel=juce::Colour::fromRGB(54,58,56);
+enum class MeterUnit {scalar,integer,percent,hz,time,semitone,cents,beats,cutoffLock,driveLock,micro};
+MeterUnit unitFor(const juce::String& id,bool integer){
+ if(id.startsWith("step")){int f=id.fromLastOccurrenceOf("_",false,false).getIntValue();
+  if(f==1||f==6||f==7)return MeterUnit::integer;
+  if(f==2)return MeterUnit::cents;
+  if(f==8)return MeterUnit::cutoffLock;
+  if(f==9)return MeterUnit::driveLock;
+  if(f==10)return MeterUnit::micro;
+  return MeterUnit::percent;
+ }
+ if(id.startsWith("cutoff"))return MeterUnit::hz;
+ if(id.endsWith("attack")||id.endsWith("decay")||id.endsWith("release")||id=="glide")return MeterUnit::time;
+ if(id.endsWith("tune")||id=="transpose")return MeterUnit::semitone;
+ if(id=="delaytime")return MeterUnit::beats;
+ if(id.startsWith("lfo")&&id.endsWith("rate"))return MeterUnit::scalar;
+ if(integer)return MeterUnit::integer;
+ return MeterUnit::percent;
+}
+juce::String number(double v,int places=2){
+ if(std::abs(v)<std::pow(10.,-places)*.5)v=0;
+ juce::String text(v,places);
+ if(text.containsChar('.'))while(text.endsWithChar('0'))text=text.dropLastCharacters(1);
+ if(text.endsWithChar('.'))text=text.dropLastCharacters(1);
+ return text;
+}
+juce::String formatValue(double v,MeterUnit u,bool sv){
+ switch(u){
+ case MeterUnit::integer:return number(v,0);
+ case MeterUnit::percent:return number(v*100,0)+" %";
+ case MeterUnit::hz:return number(v,0)+" Hz";
+ case MeterUnit::time:return v<1?number(v*1000,v<.01?1:0)+" ms":number(v,2)+" s";
+ case MeterUnit::semitone:return number(v,2)+" st";
+ case MeterUnit::cents:return number(v,0)+" ct";
+ case MeterUnit::beats:return number(v,2)+(sv?" slag":" beat");
+ case MeterUnit::cutoffLock:return v<0?(sv?"AV":"OFF"):number(v,0)+" Hz";
+ case MeterUnit::driveLock:return v<0?(sv?"AV":"OFF"):number(v*100,0)+" %";
+ case MeterUnit::micro:return number(v*100,1)+" %";
+ default:return number(v,2);
+ }
+}
+double parseValue(const juce::String& input,MeterUnit unit){
+ auto t=input.trim().toLowerCase().replaceCharacter(',','.');double v=t.getDoubleValue();
+ if((unit==MeterUnit::cutoffLock||unit==MeterUnit::driveLock)&&(t=="off"||t=="av"))return -1.;
+ if(unit==MeterUnit::time&&t.contains("ms"))return v/1000.;
+ if((unit==MeterUnit::percent||unit==MeterUnit::driveLock||unit==MeterUnit::micro)&&(t.containsChar('%')||std::abs(v)>1.))return v/100.;
+ return v;
+}
+struct PageRows { std::vector<int> counts;std::vector<const char*> names;};
+PageRows groupsFor(int page){
+ if(page==0)return {{9,8,6,5},{"OSCILLATORS","COLOUR / ANALOG DRIFT","FILTER 1 / FILTER 2","FILTER MIX / CHARACTER"}};
+ if(page==1)return {{8,8,10,9},{"AMP / FILTER ENVELOPES","MOD ENVELOPE / VOICE","LFO 1 / LFO 2","LFO 3 / MACROS"}};
+ if(page==2)return {{6,5,10},{"CLOCK / KEY","SCALE / GENERATION","STEP PARAMETERS"}};
+ return {{6,6},{"OUTPUT / SPACE","MORPH / PERFORMANCE"}};
+}
+
 }
 FasvaktEditor::Look::Look(){
  setColour(juce::TextButton::buttonColourId,ink);setColour(juce::TextButton::buttonOnColourId,accent);setColour(juce::TextButton::textColourOffId,cream);setColour(juce::TextButton::textColourOnId,juce::Colours::white);
  setColour(juce::ComboBox::backgroundColourId,steel);setColour(juce::ComboBox::textColourId,cream);setColour(juce::ComboBox::outlineColourId,ink);setColour(juce::ComboBox::arrowColourId,cream);
  setColour(juce::PopupMenu::backgroundColourId,steel);setColour(juce::PopupMenu::textColourId,cream);setColour(juce::PopupMenu::highlightedBackgroundColourId,accent);setColour(juce::PopupMenu::highlightedTextColourId,juce::Colours::white);
  setColour(juce::Slider::textBoxTextColourId,ink);setColour(juce::Slider::textBoxOutlineColourId,line);setColour(juce::Slider::textBoxBackgroundColourId,panel);
+}
+juce::Label* FasvaktEditor::Look::createSliderTextBox(juce::Slider& slider){
+ auto* label=juce::LookAndFeel_V4::createSliderTextBox(slider);
+ label->setColour(juce::Label::textColourId,ink);
+ label->setColour(juce::Label::backgroundColourId,cream);
+ label->setColour(juce::Label::outlineColourId,line.withAlpha(.82f));
+ label->setColour(juce::TextEditor::textColourId,ink);
+ label->setColour(juce::TextEditor::backgroundColourId,cream);
+ label->setColour(juce::TextEditor::highlightColourId,accent.withAlpha(.24f));
+ label->setFont(juce::FontOptions(12.3f,juce::Font::bold));return label;
 }
 void FasvaktEditor::Look::drawButtonBackground(juce::Graphics& g,juce::Button& b,const juce::Colour& bg,bool hover,bool down){
  auto bounds=b.getLocalBounds().toFloat().reduced(.6f);
@@ -21,14 +86,20 @@ void FasvaktEditor::Look::drawRotarySlider(juce::Graphics& g,int x,int y,int w,i
  juce::Path active;active.addCentredArc(ctr.x,ctr.y,radius+4,radius+4,0,start,angle,true);g.setColour(accent);g.strokePath(active,juce::PathStrokeType(2.4f));
  for(int i=0;i<11;++i){float a=start+(end-start)*i/10.f;auto p1=juce::Point<float>(ctr.x+std::sin(a)*(radius+7),ctr.y-std::cos(a)*(radius+7));auto p2=juce::Point<float>(ctr.x+std::sin(a)*(radius+10),ctr.y-std::cos(a)*(radius+10));g.setColour(muted.withAlpha(.65f));g.drawLine({p1,p2},.8f);}
  g.setColour(ink);g.fillEllipse(ctr.x-radius,ctr.y-radius,radius*2,radius*2);g.setColour(steel.brighter(.2f));g.drawEllipse(ctr.x-radius,ctr.y-radius,radius*2,radius*2,1.3f);
- g.setColour(steel.brighter(.22f));g.fillEllipse(ctr.x-radius+2,ctr.y-radius+2,radius*2-4,radius*2-4);
+ juce::ColourGradient cap(steel.darker(.12f),ctr.x,ctr.y-radius,ink.darker(.20f),ctr.x,ctr.y+radius,false);g.setGradientFill(cap);g.fillEllipse(ctr.x-radius+2,ctr.y-radius+2,radius*2-4,radius*2-4);
  g.setColour(cream);juce::Point<float> outer{ctr.x+std::sin(angle)*(radius-4),ctr.y-std::cos(angle)*(radius-4)},inner{ctr.x+std::sin(angle)*radius*.44f,ctr.y-std::cos(angle)*radius*.44f};
  g.drawLine({inner,outer},2.4f);
 }
 FasvaktEditor::Control::Control(FasvaktProcessor& p,const juce::String& id,const juce::String& text,const juce::String& choices,bool integer){
  label.setText(text,juce::dontSendNotification);label.setFont(juce::FontOptions(11.5f,juce::Font::bold));label.setColour(juce::Label::textColourId,ink);label.setJustificationType(juce::Justification::centred);addAndMakeVisible(label);
  isChoice=choices.isNotEmpty();if(isChoice){selector.addItemList(juce::StringArray::fromTokens(choices,"|",""),1);addAndMakeVisible(selector);ca=std::make_unique<APVTS::ComboBoxAttachment>(p.tree,id,selector);}
- else{knob.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);knob.setRotaryParameters(juce::MathConstants<float>::pi*1.25f,juce::MathConstants<float>::pi*2.75f,true);knob.setTextBoxStyle(juce::Slider::TextBoxBelow,false,65,17);knob.setNumDecimalPlacesToDisplay(integer?0:2);addAndMakeVisible(knob);sa=std::make_unique<APVTS::SliderAttachment>(p.tree,id,knob);if(id=="cutoff1"||id=="cutoff2")knob.setNumDecimalPlacesToDisplay(0);}
+ else{knob.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);knob.setRotaryParameters(juce::MathConstants<float>::pi*1.25f,juce::MathConstants<float>::pi*2.75f,true);knob.setTextBoxStyle(juce::Slider::TextBoxBelow,false,75,20);
+ knob.setColour(juce::Slider::textBoxTextColourId,ink);knob.setColour(juce::Slider::textBoxBackgroundColourId,cream);knob.setColour(juce::Slider::textBoxOutlineColourId,line);knob.setColour(juce::Slider::textBoxHighlightColourId,accent.withAlpha(.25f));
+ addAndMakeVisible(knob);sa=std::make_unique<APVTS::SliderAttachment>(p.tree,id,knob);
+ // Attachment installs the default APVTS decimal formatter; replace it AFTER attach.
+ auto u=unitFor(id,integer);bool sv=p.swedish.load();
+ knob.textFromValueFunction=[u,sv](double v){return formatValue(v,u,sv);};knob.valueFromTextFunction=[u](const juce::String& t){return parseValue(t,u);};
+ knob.updateText();}
 }
 void FasvaktEditor::Control::resized(){auto r=getLocalBounds().reduced(3);label.setBounds(r.removeFromTop(17));if(isChoice)selector.setBounds(r.withSizeKeepingCentre(r.getWidth(),28));else knob.setBounds(r);}
 juce::String FasvaktEditor::tr(const juce::String& text)const{
@@ -43,7 +114,7 @@ juce::String FasvaktEditor::tr(const juce::String& text)const{
  {"LFO 1 RATE","LFO 1 TAKT"},{"LFO 2 RATE","LFO 2 TAKT"},{"LFO 3 RATE","LFO 3 TAKT"},{"LFO 1 DEPTH","LFO 1 DJUP"},{"LFO 2 DEPTH","LFO 2 DJUP"},{"LFO 3 DEPTH","LFO 3 DJUP"},{"LFO 1 DEST","LFO 1 MÅL"},{"LFO 2 DEST","LFO 2 MÅL"},{"LFO 3 DEST","LFO 3 MÅL"},{"LFO 1 WAVE","LFO 1 VÅG"},{"LFO 2 WAVE","LFO 2 VÅG"},{"LFO 3 WAVE","LFO 3 VÅG"},
  {"OPEN","ÖPPNA"},{"SPREAD","BREDD"},{"HEAT","VÄRME"},{"SPACE","RYMD"},{"VOICE","RÖST"},{"GLIDE","GLID"},{"DELAY / BEATS","EKO / SLAG"},{"FEEDBACK","ÅTERKOPPL"},{"DELAY","EKO"},{"ROOM","RUM"},{"SEQUENCER","SEKVENS"},{"RATE","TAKT"},{"LENGTH","LÄNGD"},{"DIRECTION","RIKTNING"},{"KEY / MIDI","TONART / MIDI"},{"SCALE","SKALA"},{"TRANSPOSE","TRANSPONERA"},{"SEED","FRÖ"},{"DENSITY","TÄTHET"},{"CHAOS","KAOS"},{"MORPH PRESET","MORF PRESET"},
  {"DEGREE","TONSTEG"},{"CENTS","CENT"},{"VELOCITY","ANSLAG"},{"GATE","LÄNGD"},{"CHANCE","CHANS"},{"RATCHETS","REPRIS"},{"SLIDE","GLID"},{"CUTOFF LOCK","FILTERLÅS"},{"DRIVE LOCK","DRIVLÅS"},{"MICRO +/- STEP","MIKRO ± STEG"},
- {"SAW","SÅG"},{"PULSE","PULS"},{"SINE","SINUS"},{"TABLE","TABELL"},{"FREE","FRI"},{"RESET","OMSTART"},{"SERIES","SERIE"},{"PARALLEL","PARALLELL"},{"SPLIT","DELA"},{"TRI","TRIANGEL"},{"SQUARE","FYRKANT"},{"OFF","AV"},{"ON","PÅ"},{"CHROMATIC","KROMATISK"},{"MINOR","MOLL"},{"DORIAN","DORISK"},{"PHRYGIAN","FRYGISK"},{"PENTATONIC","PENTATONISK"},{"FORWARD","FRAMÅT"},{"REVERSE","BAKÅT"},{"PINGPONG","PINGPONG"},{"RANDOM","SLUMPA"},{"TRIPLET","TRIOL"},{"EDIT","ÄNDRA"},{"OUTPUT","UTNIVÅ"}
+ {"SAW","SÅG"},{"PULSE","PULS"},{"SINE","SINUS"},{"TABLE","TABELL"},{"FREE","FRI"},{"RESET","OMSTART"},{"SERIES","SERIE"},{"PARALLEL","PARALLELL"},{"SPLIT","DELA"},{"TRI","TRIANGEL"},{"SQUARE","FYRKANT"},{"OFF","AV"},{"ON","PÅ"},{"CHROMATIC","KROMATISK"},{"MINOR","MOLL"},{"DORIAN","DORISK"},{"PHRYGIAN","FRYGISK"},{"PENTATONIC","PENTATONISK"},{"FORWARD","FRAMÅT"},{"REVERSE","BAKÅT"},{"PINGPONG","PINGPONG"},{"RANDOM","SLUMPA"},{"TRIPLET","TRIOL"},{"EDIT","ÄNDRA"},{"OUTPUT","UTNIVÅ"},{"ANALOG DRIFT","ANALOG SVÄV"},{"OSCILLATORS","OSCILLATORER"},{"COLOUR / ANALOG DRIFT","KLANG / ANALOG SVÄV"},{"FILTER MIX / CHARACTER","FILTERMIX / KARAKTÄR"},{"AMP / FILTER ENVELOPES","AMP / FILTERENVELOPER"},{"MOD ENVELOPE / VOICE","MODENV / RÖST"},{"LFO 3 / MACROS","LFO 3 / MAKRON"},{"CLOCK / KEY","KLOCKA / TONART"},{"SCALE / GENERATION","SKALA / GENERERING"},{"STEP PARAMETERS","STEGPARAMETRAR"},{"OUTPUT / SPACE","UTNIVÅ / RUM"},{"MORPH / PERFORMANCE","MORF / SPELNING"}
  };
  for(auto& pair:words)if(text==pair.first)return juce::String::fromUTF8(pair.second);return text;
 }
@@ -85,8 +156,11 @@ void FasvaktEditor::showPage(int page){
  for(int i=0;i<4;++i)tabs[i].setToggleState(i==page,juce::dontSendNotification);
  for(int i=0;i<16;++i){stepToggle[i].setVisible(page==2);stepSelect[i].setVisible(page==2);}
  stepTitle.setVisible(page==2);
- if(page==0){for(int i=fx::A1Mode;i<=fx::KeyTrack;++i)addControl(i);}
- if(page==1){for(int i=fx::AmpA;i<=fx::Lfo3Sync;++i)addControl(i);for(int i=fx::Macro1;i<=fx::Glide;++i)addControl(i);}
+ if(page==0){for(int i:{fx::A1Mode,fx::A1Level,fx::A1Tune,fx::A2Mode,fx::A2Level,fx::A2Tune,fx::A3Mode,fx::A3Level,fx::A3Tune,
+ fx::Pwm,fx::Spread,fx::Table,fx::Sub,fx::Noise,fx::Fm,fx::Drift,fx::PhaseReset,
+ fx::Cut1,fx::Res1,fx::Type1,fx::Cut2,fx::Res2,fx::Type2,
+ fx::Route,fx::Balance,fx::Drive,fx::EnvAmt,fx::KeyTrack})addControl(i);}
+ if(page==1){for(int i=fx::AmpA;i<=fx::ModDepth;++i)addControl(i);addControl(fx::VoiceMode);addControl(fx::Glide);for(int i=fx::Lfo1Rate;i<=fx::Lfo3Sync;++i)addControl(i);for(int i=fx::Macro1;i<=fx::Macro4;++i)addControl(i);}
  if(page==2){rebuildStepFields();}
  if(page==3){for(int i=fx::Master;i<=fx::Stereo;++i)addControl(i);addControl(fx::Morph);addControl(fx::Target);for(int i=fx::Macro1;i<=fx::Macro4;++i)addControl(i);}
  resized();
@@ -99,9 +173,22 @@ void FasvaktEditor::rebuildStepFields(){
 }
 void FasvaktEditor::paint(juce::Graphics& g){
  g.fillAll(cream);g.setColour(ink);g.fillRect(0,0,getWidth(),62);g.setColour(cream);g.setFont(juce::FontOptions(28.f,juce::Font::bold));g.drawText("FASVAKT",18,4,200,39,juce::Justification::centredLeft);
- g.setColour(juce::Colour::fromRGB(199,195,181));g.setFont(juce::FontOptions(11.2f));g.drawText("HYBRID  /  MASKINHALLEN",20,42,235,17,juce::Justification::centredLeft);
+ g.setColour(juce::Colour::fromRGB(199,195,181));g.setFont(juce::FontOptions(11.2f));g.drawText("HYBRID  /  v" FASVAKT_VERSION "  /  MASKINHALLEN",20,42,210,17,juce::Justification::centredLeft);
  g.setColour(accent);g.fillRect(0,62,getWidth(),3);g.setColour(panel);g.fillRoundedRectangle(12.f,136.f,float(getWidth()-24),float(getHeight()-176),5.f);
  g.setColour(line);g.drawRoundedRectangle(12.f,136.f,float(getWidth()-24),float(getHeight()-176),5.f,1.f);
+ auto area=juce::Rectangle<int>(22,148,getWidth()-44,getHeight()-199);
+ if(selectedPage==2)area.removeFromTop(90);
+ auto layout=groupsFor(selectedPage);
+ if(!layout.names.empty()){
+  int rowHeight=area.getHeight()/int(layout.names.size());
+  for(size_t row=0;row<layout.names.size();++row){
+   int y=area.getY()+int(row)*rowHeight;
+   g.setColour(line.withAlpha(.75f));g.drawHorizontalLine(y+15,float(area.getX()),float(area.getRight()));
+   g.setColour(muted);g.setFont(juce::FontOptions(10.3f,juce::Font::bold));
+   g.drawText(tr(layout.names[row]),area.getX()+3,y,area.getWidth()-6,14,juce::Justification::centredLeft);
+  }
+ }
+
  g.setColour(ink);g.setFont(juce::FontOptions(12.f,juce::Font::bold));g.drawText("VST3 / CLAP  /  v" FASVAKT_VERSION,getWidth()-206,getHeight()-30,194,20,juce::Justification::centredRight);
  auto meterRect=juce::Rectangle<int>(getWidth()-398,22,126,11);g.setColour(steel);g.fillRect(meterRect);g.setColour(accent.brighter(.25f));g.fillRect(meterRect.withWidth(int(meterRect.getWidth()*juce::jlimit(0.f,1.f,p.meter.load()))));
  g.setColour(cream);g.setFont(juce::FontOptions(10.f));g.drawText(tr("OUTPUT"),getWidth()-398,5,126,16,juce::Justification::centredLeft);
@@ -118,8 +205,12 @@ void FasvaktEditor::resized(){
   for(int i=0;i<16;++i){auto rect=juce::Rectangle<int>(seqBar.getX()+sw*i,seqBar.getY(),sw-4,56);stepToggle[i].setBounds(rect.removeFromTop(32));rect.removeFromTop(3);stepSelect[i].setBounds(rect);}
   stepTitle.setBounds(area.removeFromTop(23));area.removeFromTop(5);
  }
- int cols=selectedPage==2?10:selectedPage==3?7:selectedPage==1?10:9;int rows=std::max(1,int((controls.size()+size_t(cols)-1)/size_t(cols)));
- int cw=area.getWidth()/cols,ch=area.getHeight()/rows;for(size_t i=0;i<controls.size();++i)controls[i]->setBounds(area.getX()+int(i%size_t(cols))*cw,area.getY()+int(i/size_t(cols))*ch,cw,ch);
+ auto rows=groupsFor(selectedPage);int ch=area.getHeight()/std::max(1,int(rows.counts.size()));size_t index=0;
+ for(size_t row=0;row<rows.counts.size();++row){int cols=rows.counts[row],cw=area.getWidth()/cols;
+  for(int col=0;col<cols&&index<controls.size();++col,++index){
+   controls[index]->setBounds(area.getX()+col*cw,area.getY()+int(row)*ch+18,cw,ch-18);
+  }
+ }
 }
 void FasvaktEditor::timerCallback(){
  if(oldLanguage!=p.swedish.load())applyLanguage();

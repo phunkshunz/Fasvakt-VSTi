@@ -6,7 +6,7 @@ public:
  void paint(juce::Graphics&)override;void resized()override;
 private:
  struct Look : juce::LookAndFeel_V4 {
-  Look();void drawButtonBackground(juce::Graphics&,juce::Button&,const juce::Colour&,bool,bool)override;void drawRotarySlider(juce::Graphics&,int,int,int,int,float,float,float,juce::Slider&)override;
+  Look();juce::Label* createSliderTextBox(juce::Slider&)override;void drawButtonBackground(juce::Graphics&,juce::Button&,const juce::Colour&,bool,bool)override;void drawRotarySlider(juce::Graphics&,int,int,int,int,float,float,float,juce::Slider&)override;
  };
  struct Control : juce::Component {
   Control(FasvaktProcessor&,const juce::String&,const juce::String&,const juce::String& choices={},bool integer=false);

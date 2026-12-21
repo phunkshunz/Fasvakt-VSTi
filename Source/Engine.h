@@ -42,7 +42,12 @@ struct Filter {
   const float gain=1.f+2.f*d;
   // Drive zero is an actually clean filter. Normalized nonlinear transfer preserves
   // fine transient shape at modest drive and avoids repeated tanh compression.
-  x=lerp(x,std::tanh(x*gain)/gain,d*.90f);
+  // A little asymmetric curvature gives controllable even harmonics, while
+  // gain normalization and bias subtraction preserve zero signal and headroom.
+  const float bias=.075f*d;
+  float sym=std::tanh(x*gain)/gain;
+  float asym=(std::tanh((x+bias)*gain)-std::tanh(bias*gain))/gain;
+  x=lerp(x,lerp(sym,asym,.30f),d*.90f);
   float a=1.f/(1.f+g*(g+k)),v1=a*(s1+g*(x-s2)),v2=s2+g*v1;
   s1=clamp(2*v1-s1,-6,6);s2=clamp(2*v2-s2,-6,6);
   if(type==1)return x-k*v1-v2; if(type==2)return v1; if(type==3)return x-k*v1;return v2;
@@ -123,8 +128,41 @@ struct Osc {
    return waves().tick(phase,f,sr,table);
  }
 };
+// Independent smooth stochastic component tolerances per analogue-style voice.
+// Noise is refreshed at control rate, smoothed at audio rate; no stepped
+// frequency jumps, shared global wow, or RNG calls per sample.
+struct AnalogDrift {
+ Rng random; bool seeded=false; int until=0;float amount=0;
+ std::array<float,5> walk{},target{}; // shared pitch, filter, amp, differential tune, PWM
+ std::array<float,3> bias{},biasTarget{}; // trigger pitch, brightness, amplifier
+ std::array<float,3> calibration{};
+ void seed(uint32_t value){
+  random.n=value|1u;seeded=true;until=0;
+  for(size_t i=0;i<walk.size();++i){walk[i]=target[i]=(random.get()*2.f-1.f)*.34f;}
+  for(size_t i=0;i<calibration.size();++i)calibration[i]=(random.get()*2.f-1.f)*.038f;
+  bias.fill(0);biasTarget.fill(0);
+ }
+ void trigger(bool fresh,bool legato,float mix){
+  if(legato)return;for(size_t i=0;i<biasTarget.size();++i)biasTarget[i]=random.get()*2.f-1.f;
+  if(fresh){bias=biasTarget;amount=mix;}
+ }
+ void tick(float sr,float mix){
+  if(--until<=0){until=int(sr*(.025f+.045f*random.get()));
+   for(size_t i=0;i<target.size();++i)target[i]=clamp(target[i]*.91f+(random.get()*2.f-1.f)*.39f,-1.f,1.f);
+  }
+  float slow=1.f/(sr*.17f+1),fast=1.f/(sr*.024f+1);
+  for(size_t i=0;i<walk.size();++i)walk[i]+=(target[i]-walk[i])*slow;
+  for(size_t i=0;i<bias.size();++i)bias[i]+=(biasTarget[i]-bias[i])*fast;
+  amount+=(mix-amount)*fast;
+ }
+ float pitch()const{return amount*(walk[0]*.15f+bias[0]*.045f);}
+ float filter(int i)const{return amount*(walk[1]*(i==0?.34f:.22f)+bias[1]*(i==0?.19f:.11f));}
+ float gain()const{return 1+amount*(walk[2]*.075f+bias[2]*.085f);}
+ float oscTune(int i)const{return amount*(calibration[size_t(i)]+walk[3]*(i==0?.014f:i==1?-.056f:.041f));}
+ float pwm()const{return amount*walk[4]*.045f;}
+};
 struct Voice{
- std::array<Osc,3> osc{};Filter f1,f2;Env amp,filter,mod;float current=60,target=60,velocity=1,subPhase=0,driftPhase=0,pan=0,lock=-1,driveLock=-1,cutSmooth1=0,cutSmooth2=0,driveSmooth=0;
+ std::array<Osc,3> osc{};Filter f1,f2;Env amp,filter,mod;AnalogDrift analog;float current=60,target=60,velocity=1,subPhase=0,driftPhase=0,pan=0,lock=-1,driveLock=-1,cutSmooth1=0,cutSmooth2=0,driveSmooth=0;
  int key=-1;uint64_t age=0;bool internal=false;
  bool active()const{return amp.stage!=Env::off;}
  void start(float n,int k,float vel,uint64_t ag,bool isInternal,bool legato,bool reset,float cLock,float dLock){
@@ -139,18 +177,25 @@ public:
  std::array<Voice,12> voices{};Rng rng;Tuning tuning; Settings state{};Pattern pattern{};int activeStep=-1;double sampleRate=48000,ppqPrev=-1e30;bool playing=false;uint64_t serial=0;
  float lfoPhase1=0,lfoPhase2=0,lfoPhase3=0,delayDampL=0,delayDampR=0;
  std::vector<float> delayL,delayR;size_t delayPos=0;
- float smoothCut1=900,smoothCut2=1800;std::array<float,7> aaL{},aaR{};int aaPos=0;
+ float smoothCut1=900,smoothCut2=1800;std::array<float,7> aaL{},aaR{};int aaPos=0;float dcPrevL=0,dcPrevR=0,dcOutL=0,dcOutR=0,dcCoef=.999f;
  float bend=0; std::array<bool,128> held{};std::array<float,128> heldVelocity{};
  int seqRoot=36;bool seqHeld=false;
  double nextTrigger=-1e30,nextOff=1e30;float trigNote=36,trigVel=.7,trigLock=-1,trigDrive=-1;int remaining=0;double ratchetSpacing=0,ratchetGate=.03;bool trigSlide=false;
- void prepare(double sr){(void)waves();sampleRate=sr;delayL.assign(size_t(sr*2.1)+2,0);delayR=delayL;reset();tuning.edo(12);}
- void reset(){for(auto& v:voices)v=Voice{};std::fill(delayL.begin(),delayL.end(),0);std::fill(delayR.begin(),delayR.end(),0);delayPos=0;aaL.fill(0);aaR.fill(0);aaPos=0;held.fill(false);heldVelocity.fill(0);seqHeld=false;serial=0;ppqPrev=-1e30;activeStep=-1;nextTrigger=-1e30;nextOff=1e30;remaining=0;playing=false;}
+ void prepare(double sr){(void)waves();sampleRate=sr;dcCoef=std::exp(-2.f*pi*8.f/float(sr));delayL.assign(size_t(sr*2.1)+2,0);delayR=delayL;reset();tuning.edo(12);}
+ void reset(){for(auto& v:voices)v=Voice{};std::fill(delayL.begin(),delayL.end(),0);std::fill(delayR.begin(),delayR.end(),0);delayPos=0;aaL.fill(0);aaR.fill(0);aaPos=0;dcPrevL=dcPrevR=dcOutL=dcOutR=0;held.fill(false);heldVelocity.fill(0);seqHeld=false;serial=0;ppqPrev=-1e30;activeStep=-1;nextTrigger=-1e30;nextOff=1e30;remaining=0;playing=false;}
  void start(float n,int k,float vel,bool in,bool slide=false,float lock=-1,float dLock=-1){
   int vm=int(state[VoiceMode]);Voice* chosen=nullptr;
   if(vm!=0||in){for(auto& v:voices)if(v.active()&&(in?v.internal:!v.internal)){chosen=&v;break;}}
   if(!chosen){for(auto& v:voices)if(!v.active()){chosen=&v;break;}}
   if(!chosen)chosen=&*std::min_element(voices.begin(),voices.end(),[](auto& a,auto& b){return a.age<b.age;});
   bool legato=slide||(!in&&vm==2&&chosen->active()&&chosen->amp.stage!=Env::release);chosen->pan=(rng.get()-.5f)*state[Stereo]*.8f;
+  bool fresh=!chosen->active();if(!chosen->analog.seeded){chosen->analog.seed(uint32_t(state[Seed])*104729u+uint32_t(chosen-voices.data())*2654435761u+0x9e3779b9u);}
+  chosen->analog.trigger(fresh,legato,state[Drift]);
+  // Free-running VCO phase differs between newly allocated voices. Reset mode
+  // remains a genuine phase-reset for deliberate repeatable transients.
+  if(fresh&&state[PhaseReset]<.5f&&state[Drift]>.001f){
+   for(size_t i=0;i<chosen->osc.size();++i){auto& o=chosen->osc[i];float ph=wrap(o.p+chosen->analog.random.get()*state[Drift]);o.p=o.previous=ph;o.q=wrap(ph+.07f);o.r=wrap(ph-.05f);}
+  }
   chosen->start(n,k,vel,++serial,in,legato,state[PhaseReset]>.5f,lock,dLock);
  }
  void noteOn(int k,float vel){if(k<0||k>127)return;held[k]=true;heldVelocity[k]=vel;
@@ -229,20 +274,20 @@ public:
       float e=v.filter.tick(sr,state[FltA],state[FltD],state[FltS],state[FltR]);float me=v.mod.tick(sr,state[ModA],state[ModD],state[ModS],state[ModR]);
       auto modTo=[&](int dest){return modAt(dest)+(int(state[ModDest])==dest?me*state[ModDepth]:0);};
       float glide=state[Glide];v.current+=glide>0.001f?(v.target-v.current)*(1-std::exp(-1.f/(sr*glide))):v.target-v.current;
-      v.driftPhase=wrap(v.driftPhase+.27f/sr);float drift=.055f*state[Drift]*std::sin(2*pi*v.driftPhase+float(v.age%100));
+      v.analog.tick(sr,state[Drift]);float drift=v.analog.pitch();
       float envPitch=int(state[ModDest])==2?me*state[ModDepth]*18.f:0.f;
       float n=v.current+bend+drift+modAt(2)*.7f+envPitch;float f=hz(n);
-      float pw=clamp(state[Pwm]+.18f*modTo(3),.05f,.95f);
+      float pw=clamp(state[Pwm]+.18f*modTo(3)+v.analog.pwm(),.05f,.95f);
       float spread=clamp(state[Spread]+state[Macro2]*.5f,0,1);
       float table=clamp(state[Table]+modTo(4)*.3f,0,1);
-      float x1=v.osc[0].tick(f*std::exp2(state[A1Tune]/12),sr,int(state[A1Mode]),pw,spread,table,0)*state[A1Level];
+      float x1=v.osc[0].tick(f*std::exp2((state[A1Tune]+v.analog.oscTune(0))/12),sr,int(state[A1Mode]),pw,spread,table,0)*state[A1Level];
       float fmSine=std::sin(2*pi*v.osc[0].p)*state[A1Level]*state[Fm]*.14f;
-      float x2=v.osc[1].tick(f*std::exp2(state[A2Tune]/12),sr,int(state[A2Mode]),pw,spread,table,fmSine)*state[A2Level];
-      float x3=v.osc[2].tick(f*std::exp2(state[A3Tune]/12),sr,int(state[A3Mode]),pw,spread,table,0)*state[A3Level];
+      float x2=v.osc[1].tick(f*std::exp2((state[A2Tune]+v.analog.oscTune(1))/12),sr,int(state[A2Mode]),pw,spread,table,fmSine)*state[A2Level];
+      float x3=v.osc[2].tick(f*std::exp2((state[A3Tune]+v.analog.oscTune(2))/12),sr,int(state[A3Mode]),pw,spread,table,0)*state[A3Level];
       v.subPhase=wrap(v.subPhase+f*.5f/sr);float sub=std::sin(2*pi*v.subPhase)*state[Sub],noise=(rng.get()*2-1)*state[Noise]*.3f;
       float damp=v.lock>=0?v.lock:smoothCut1;
-      float cut1=damp*std::exp2(e*state[EnvAmt]*5.f+state[Macro1]*3.f+modTo(0)*2.f+(n-48)*state[KeyTrack]/12.f);
-      float cut2=smoothCut2*std::exp2(e*state[EnvAmt]*2.f+modTo(1)*2.f);
+      float cut1=damp*std::exp2(e*state[EnvAmt]*5.f+state[Macro1]*3.f+modTo(0)*2.f+(n-48)*state[KeyTrack]/12.f+v.analog.filter(0));
+      float cut2=smoothCut2*std::exp2(e*state[EnvAmt]*2.f+modTo(1)*2.f+v.analog.filter(1));
       float drive=clamp((v.driveLock>=0?v.driveLock:state[Drive])+state[Macro3]*.35f,0,1);
       const float smoothing=.012f; // ~0.9 ms at 96 kHz: removes hard control steps without blunting attacks.
       if(v.cutSmooth1<=0){v.cutSmooth1=cut1;v.cutSmooth2=cut2;v.driveSmooth=drive;}
@@ -251,13 +296,16 @@ public:
       float x=(x1+x2+x3+sub+noise)*.66f,s1=0,s2=0;int route=int(state[Route]);
       if(route==2){s1=v.f1.tick((x1+sub)*.8f,cut1,state[Res1],sr,int(state[Type1]),drive);s2=v.f2.tick((x2+x3+noise)*.8f,cut2,state[Res2],sr,int(state[Type2]),drive);}
       else{s1=v.f1.tick(x,cut1,state[Res1],sr,int(state[Type1]),drive);s2=v.f2.tick(route==0?s1:x,cut2,state[Res2],sr,int(state[Type2]),drive);}
-      float out=(route==0?s2:lerp(s1,s2,state[Balance]))*a*v.velocity*.36f*(1.f+state[Macro3]*.25f);
+      float out=(route==0?s2:lerp(s1,s2,state[Balance]))*a*v.velocity*.36f*(1.f+state[Macro3]*.25f)*v.analog.gain();
       l+=out*(1-v.pan);r+=out*(1+v.pan);
     }
     aaL[size_t(aaPos)]=l;aaR[size_t(aaPos)]=r;aaPos=(aaPos+1)%7;
   }
   // 7-tap symmetric halfband FIR before 2:1 decimation.
   static constexpr float kernel[7]={-.045f,0,.295f,.5f,.295f,0,-.045f};l=0;r=0;for(int k=0;k<7;++k){l+=kernel[k]*aaL[size_t((aaPos+k)%7)];r+=kernel[k]*aaR[size_t((aaPos+k)%7)];}
+  // Remove only sub-audible DC produced by the deliberately asymmetric stage.
+  dcOutL=l-dcPrevL+dcCoef*dcOutL;dcPrevL=l;l=dcOutL;
+  dcOutR=r-dcPrevR+dcCoef*dcOutR;dcPrevR=r;r=dcOutR;
   if(!delayL.empty()){
     float secs=clamp(state[DelayTime]*60.f/std::max(bpm,20.f),.01f,2.f);size_t d=std::max(size_t(1),std::min(delayL.size()-1,size_t(secs*sampleRate)));
     size_t i=(delayPos+delayL.size()-d)%delayL.size();delayDampL+=.07f*(delayL[i]-delayDampL);delayDampR+=.07f*(delayR[i]-delayDampR);

@@ -22,6 +22,10 @@ int main(){
    bool found=false;for(auto* child:editor->getChildren()) if(auto* b=dynamic_cast<juce::TextButton*>(child)) if(b->getButtonText()==tabs[page]&&b->onClick){b->onClick();found=true;break;}
    CHECK(found);
    for(auto [width,height]:{std::pair<int,int>{940,620},{1120,700}}){editor->setSize(width,height);editor->resized();for(auto* child:editor->getChildren())if(child->isVisible())CHECK(editor->getLocalBounds().contains(child->getBounds()));
+    int knobs=0;std::function<void(juce::Component&)> scan=[&](juce::Component& component){for(auto* child:component.getChildren())if(child->isVisible()){if(auto* slider=dynamic_cast<juce::Slider*>(child)){
+       ++knobs;auto text=slider->getTextFromValue(slider->getValue());CHECK(text.length()<=15);CHECK(slider->findColour(juce::Slider::textBoxTextColourId).getBrightness()<.35f);
+       CHECK(slider->getWidth()>30&&slider->getHeight()>30);
+      }scan(*child);}};scan(*editor);CHECK(knobs>0);
     auto snapshot=editor->createComponentSnapshot(editor->getLocalBounds());CHECK(snapshot.isValid()&&snapshot.getWidth()==width);
     if(width==1120){auto file=juce::File::getCurrentWorkingDirectory().getChildFile("FASVAKT-preview-"+juce::String(page+1)+".png");file.deleteFile();juce::FileOutputStream stream(file);juce::PNGImageFormat png;CHECK(stream.openedOk()&&png.writeImageToStream(snapshot,stream));}
    }

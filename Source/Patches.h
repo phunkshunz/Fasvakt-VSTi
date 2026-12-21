@@ -7,7 +7,7 @@ inline constexpr std::array<Desc,ParamCount> desc={{
  {"osc1level","OSC 1 LEVEL",0,1,.65,nullptr},{"osc2level","OSC 2 LEVEL",0,1,.28,nullptr},{"osc3level","OSC 3 LEVEL",0,1,.18,nullptr},
  {"osc1tune","OSC 1 TUNE",-24,24,0,nullptr},{"osc2tune","OSC 2 TUNE",-24,24,0,nullptr},{"osc3tune","OSC 3 TUNE",-24,24,12,nullptr},
  {"pwm","PULSE WIDTH",.05,.95,.43,nullptr},{"spread","UNISON WIDTH",0,1,.18,nullptr},{"table","WAVE MORPH",0,1,.25,nullptr},
- {"sub","SUB",0,1,.05,nullptr},{"noise","NOISE",0,1,.01,nullptr},{"fm","FM",0,1,.0,nullptr},{"drift","DRIFT",0,1,.22,nullptr},{"resetphase","PHASE",0,1,1,"FREE|RESET"},
+ {"sub","SUB",0,1,.05,nullptr},{"noise","NOISE",0,1,.01,nullptr},{"fm","FM",0,1,.0,nullptr},{"drift","ANALOG DRIFT",0,1,.32,nullptr},{"resetphase","PHASE",0,1,1,"FREE|RESET"},
  {"cutoff1","CUTOFF 1",30,18000,680,nullptr},{"res1","RES 1",0,.99,.32,nullptr},{"type1","FILTER 1",0,3,0,"LP|HP|BP|NOTCH"},
  {"cutoff2","CUTOFF 2",30,18000,1800,nullptr},{"res2","RES 2",0,.99,.13,nullptr},{"type2","FILTER 2",0,3,0,"LP|HP|BP|NOTCH"},
  {"routing","ROUTING",0,2,0,"SERIES|PARALLEL|SPLIT"},{"balance","BALANCE",0,1,.5,nullptr},{"drive","DRIVE",0,1,.10,nullptr},{"filterenv","ENV DEPTH",-1,1,.45,nullptr},{"keytrack","KEYTRACK",0,1,.2,nullptr},
@@ -61,9 +61,9 @@ inline Preset preset(int index){
  case 4:s[Scale]=5;s[Lfo1Rate]=.25f;s[Lfo1Depth]=.22f;s[Lfo1Sync]=1;s[Swing]=.12f;break;
  }
  switch(texture){
- case 0:s[Drift]=.06f;s[Noise]*=.5f;break;
- case 1:s[Drift]=.61f;s[Lfo2Depth]=.19f;s[Pwm]=clamp(s[Pwm]-.13f,.08f,.9f);s[Glide]=.046f;break;
- case 2:s[Cut2]*=.74f;s[Drive]=clamp(s[Drive]+.055f,0,1);s[DelayFeedback]=.36f;s[DelayMix]=std::max(.065f,s[DelayMix]);s[AmpD]*=1.15f;break;
+ case 0:s[Drift]=.16f;s[Noise]*=.5f;break;
+ case 1:s[Drift]=.78f;s[PhaseReset]=0;s[Lfo2Depth]=.19f;s[Pwm]=clamp(s[Pwm]-.13f,.08f,.9f);s[Glide]=.046f;break;
+ case 2:s[Drift]=.44f;s[Cut2]*=.74f;s[Drive]=clamp(s[Drive]+.055f,0,1);s[DelayFeedback]=.36f;s[DelayMix]=std::max(.065f,s[DelayMix]);s[AmpD]*=1.15f;break;
  case 3:s[Cut1]*=1.38f;s[EnvAmt]=clamp(s[EnvAmt]+.1f,-1,1);s[Res1]=clamp(s[Res1]+.1f,0,.95f);s[AmpD]*=.75f;s[Sub]*=.82f;break;
  }
  s[ArpOn]=0;s[Seed]=1777+index*17;s[Length]=(role==5&&style==3)?13:16;

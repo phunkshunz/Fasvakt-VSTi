@@ -38,5 +38,19 @@ int main(){
  fx::Synth micro;micro.prepare(48000);micro.state=fx::defaults();micro.state[fx::ArpOn]=1;micro.state[fx::Swing]=0;micro.state[fx::Chaos]=0;micro.pattern[1].on=true;micro.pattern[1].micro=-.15f;
  double first=-1;for(int i=0;i<6000;++i){double ppq=double(i)*120/(60*48000);micro.seqTick(ppq,true);if(micro.serial){first=ppq;break;}}
  CHECK(std::abs(first-.2125)<.0001);
- std::cout<<"PASS 240 factory sounds, "<<patterns.size()<<" unique patterns, peak "<<maxPeak<<", min RMS "<<minRms<<"; Scala, microtuning, 4x ratchet, host restart, polyphony, negative microtiming, retrigger, drive-zero linearity and finite DSP\n";
+ // Analogue wander is deterministic per voice, bounded and continuously slewed.
+ fx::AnalogDrift clean,organic;clean.seed(1761);organic.seed(1761);clean.trigger(true,false,0);organic.trigger(true,false,.85f);
+ float lo=1,hi=-1,lastAnalog=organic.pitch(),maxJump=0;
+ for(int i=0;i<96000*3;++i){
+  if(i==96000||i==192000){organic.trigger(false,false,.85f);clean.trigger(false,false,0);}
+  organic.tick(96000,.85f);clean.tick(96000,0);
+  float q=organic.pitch();lo=std::min(lo,q);hi=std::max(hi,q);maxJump=std::max(maxJump,std::abs(q-lastAnalog));lastAnalog=q;
+  CHECK(std::abs(q)<.20f&&organic.gain()>.82f&&organic.gain()<1.18f);
+  CHECK(clean.pitch()==0&&clean.gain()==1&&clean.filter(0)==0&&clean.pwm()==0);
+ }
+ CHECK(hi-lo>.015f&&maxJump<.001f);
+ fx::Synth stableA,stableB;stableA.prepare(48000);stableB.prepare(48000);stableA.state=fx::preset(0).sound;stableA.state[fx::Drift]=0;stableB.state=stableA.state;
+ stableA.noteOn(54,.8f);stableB.noteOn(54,.8f);
+ for(int i=0;i<8000;++i){float a,b,c,d;stableA.render(a,b,120);stableB.render(c,d,120);CHECK(a==c&&b==d);}
+ std::cout<<"PASS 240 factory sounds, "<<patterns.size()<<" unique patterns, peak "<<maxPeak<<", min RMS "<<minRms<<"; Scala, microtuning, 4x ratchet, host restart, polyphony, negative microtiming, retrigger, drive-zero linearity, bounded smooth analogue drift, zero-drift reproducibility and finite DSP\n";
 }
