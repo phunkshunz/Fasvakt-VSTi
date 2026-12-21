@@ -1,23 +1,32 @@
-# FASVAKT
+# FASVAKT 1.0.0 – Hybridinstrument
+Egen DSP, inget samplat eller kopierat ljud. Framför allt korta, mörka
+rytmiska syntslag, organiska perkussiva rörelser och dub-stabs för minimal techno.
+240 fabriksrecept, 12 ljudroller × 5 karaktärer × 4 variationer. Spela MIDI eller
+slå på den 16-stegs host-synkroniserade sequencern. Varje steg kan ha egna toner,
+cent, velocity, gate, sannolikhet, 1–4 ratchets, slide, individuell mikrotiming och två parameterlås
+(Cutoff/Drive: −1 = av). Scala .scl, 19 och 24 EDO och tonartslås.
+Separat rollstyrd randomisering för Sound, Pattern, Groove och Modulation, plus Vary/Undo. DENSITY formar repetitiva fyra-stegsceller; CHAOS låter enstaka accenter muteras mjukt vid sista takten i fyrataktsfrasen. Tonarten och skalan låses.
+Gränssnittet är skalbart, med sparad SV/EN-knapp. MORPH blandar nuvarande ljud med valfri av de 240 fabriksrecepten. Sequencer-MIDI-utgång skickar närmaste halvton; mikrotonaliteten renderas i den egna ljudmotorn.
+Två oberoende filter, serial/parallel/split, tre oscillatorer, sub/noise,
+klassisk syntes, hypersaw, puls, mipmappad, bandbegränsad wavetable-morph,
+FM genom fasmodulation, tre ADSR, tre LFO:er med fria/tempo-synkroniserade hastigheter, fyra vågformer och valbara modulationsdestinationer, makron, delay och reverb.
 
-MASKINHALLEN · ONE KNOB. FASVAKT ligger på basen och lyssnar på kicken via sidechain. Den mäter hur kickens och basens botten drar mot varandra och rättar basen så att de drar åt samma håll.
+## Installera på Intel-Mac
+1. Packa upp **hela** ZIP-paketet från GitHub Actions.
+2. Dubbelklicka `installera.command` (installerar både VST3 och CLAP).
+3. Starta Bitwig, gör Rescan under Settings → Locations → Plug-ins.
 
-- **Ratten (LÅS):** hur långt vakten får gå. Först MONO och VÄNDER (polaritet), sedan FLYTTAR den basen upp till 12 ms.
-- **Avläsning:** BOTTEN visar ungefär hur många dB botten som vunnits, FLYTT hur många ms basen är fördröjd.
-- **Områden:** SUB (under 90 Hz), BAS (under 160 Hz), BRED (upp till 300 Hz).
-- **TRÖG / UT / FRYS / NOLLA** under områdena.
-- 12 presets. SV | EN-knapp, gemensam för alla MASKINHALLEN-maskiner.
-- **Licens:** fullversionen låses upp med en nyckel från köpet (eller bundle-nyckeln). Utan nyckel går ljudet rakt igenom. Bara hashar av nycklarna finns i koden (`src/LicensPool.h`).
-- **FASVAKT DEMO** (`-DFASVAKT_DEMO=ON`, workflow `demo.yml`, release `demo-senaste`): eget plugin, två lägen per grupp.
+Ingen betald Apple Developer ID / notarisation behövs för den lokala installationen.
+Installeraren kontrollerar Intel-arkitektur och bundle-ID, tar säkerhetskopia av
+tidigare versioner av nya FASVAKT Rhythm och verifierar ad-hoc-signatur. En eventuell äldre FASVAKT med annan plugin-ID lämnas orörd; nya plugin installeras sidledes som FASVAKT-Rhythm.vst3. Endast den installerade kopians
+karantänattribut tas bort. Gatekeeper stängs inte av globalt. Om macOS frågar om
+tillåtelse att öppna själva scriptet, kontrollera källan innan du väljer Öppna.
 
-Kräver att kicken skickas till pluggens sidechain-ingång. Utan kick gör den bara mono-delen.
-
-Det här repot hette tidigare koloss-VSTi. KOLOSS 0.1 finns kvar i historiken.
-
-## Bygga
-
-GitHub Actions bygger Mac (VST3 + AU), Windows (VST3) och Linux (VST3 + LV2) vid varje push till `main`.
-
-Motortestet körs utan JUCE:
-
-    g++ -std=c++17 -O2 -Isrc tests/engine_test.cpp -o engine_test && ./engine_test
+## Bygg/test
+```bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=x86_64
+cmake --build build --config Release --target FASVAKT_VST3 FASVAKT_CLAP FasvaktTests FasvaktPluginTests -j 3
+ctest --test-dir build -C Release --output-on-failure
+```
+`FASVAKT_CORE_ONLY=ON` bygger DSP-tester utan JUCE. VST3/CLAP/UI/Bitwig-prov på Intel
+måste verifieras separat. Ny unik pluginidentitet för att äldre DAW-sessioner inte ska förväxla pluggar.

@@ -1,0 +1,27 @@
+#pragma once
+#include "PluginProcessor.h"
+class FasvaktEditor : public juce::AudioProcessorEditor, private juce::Timer {
+public:
+ explicit FasvaktEditor(FasvaktProcessor&);~FasvaktEditor()override;
+ void paint(juce::Graphics&)override;void resized()override;
+private:
+ struct Look : juce::LookAndFeel_V4 {
+  Look();void drawButtonBackground(juce::Graphics&,juce::Button&,const juce::Colour&,bool,bool)override;void drawRotarySlider(juce::Graphics&,int,int,int,int,float,float,float,juce::Slider&)override;
+ };
+ struct Control : juce::Component {
+  Control(FasvaktProcessor&,const juce::String&,const juce::String&,const juce::String& choices={},bool integer=false);
+  void resized()override;
+  juce::Label label;juce::Slider knob;juce::ComboBox selector;
+  std::unique_ptr<APVTS::SliderAttachment> sa;std::unique_ptr<APVTS::ComboBoxAttachment> ca;bool isChoice=false;
+ };
+ FasvaktProcessor& p;Look look;
+ juce::ComboBox presets;
+ juce::TextButton randomSound{"RND SOUND"},randomPattern{"RND PATTERN"},randomGroove{"RND GROOVE"},randomMod{"RND MOD"},variation{"VARY"},undo{"UNDO"},scala{"IMPORT .SCL"},keyLock{"KEY LOCK"},language{"SV / EN"};
+ std::array<juce::TextButton,4> tabs;
+ std::vector<std::unique_ptr<Control>> controls;
+ std::array<juce::TextButton,16> stepToggle,stepSelect;
+ juce::Label stepTitle,status;
+ std::unique_ptr<juce::FileChooser> chooser;
+ int selectedPage=0,selectedStep=0;bool oldLanguage=true;
+ void applyLanguage();juce::String tr(const juce::String&)const;juce::String choices(const char*)const;void showPage(int);void addControl(int);void rebuildStepFields();void timerCallback()override;
+};

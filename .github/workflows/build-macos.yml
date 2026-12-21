@@ -1,0 +1,54 @@
+name: Intel macOS VST3 and CLAP
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+jobs:
+  mac-intel:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=x86_64 -DBUILD_TESTING=ON
+      - run: cmake --build build --config Release --target FASVAKT_VST3 FASVAKT_CLAP FasvaktTests FasvaktPluginTests -j 3
+      - run: ctest --test-dir build -C Release --output-on-failure
+      - name: Verify and package
+        shell: bash
+        run: |
+          set -euxo pipefail
+          bundle="$(find build -type d -name FASVAKT.vst3 -print -quit)"
+          clap="$(find build -type d -name FASVAKT.clap -print -quit)"
+          test -d "$bundle" && test -d "$clap"
+          /usr/bin/lipo "$bundle/Contents/MacOS/FASVAKT" -verify_arch x86_64
+          /usr/bin/codesign --force --deep --sign - "$bundle"
+          /usr/bin/codesign --verify --deep --strict "$bundle"
+          /usr/bin/lipo "$clap/Contents/MacOS/FASVAKT" -verify_arch x86_64
+          /usr/bin/codesign --force --deep --sign - "$clap"
+          /usr/bin/codesign --verify --deep --strict "$clap"
+          mkdir -p release
+          ditto "$bundle" release/FASVAKT.vst3
+          ditto "$clap" release/FASVAKT.clap
+          cp scripts/installera.command README.md release/
+          chmod +x release/installera.command
+          mkdir -p release/Previews
+          find build -type f -name 'FASVAKT-preview-*.png' -exec cp {} release/Previews/ \;
+          install_home="$(mktemp -d)"
+          HOME="$install_home" bash release/installera.command
+          test -f "$install_home/Library/Audio/Plug-Ins/VST3/FASVAKT.vst3/Contents/MacOS/FASVAKT"
+          test -f "$install_home/Library/Audio/Plug-Ins/CLAP/FASVAKT.clap/Contents/MacOS/FASVAKT"
+          HOME="$install_home" bash release/installera.command
+          test -n "$(find "$install_home/Library/Application Support/Phunkshunz/FASVAKT/Backups" -name '*.clap' -print -quit)"
+          test -n "$(find "$install_home/Library/Application Support/Phunkshunz/FASVAKT/Backups" -name '*.vst3' -print -quit)"
+          legacy_home="$(mktemp -d)"
+          mkdir -p "$legacy_home/Library/Audio/Plug-Ins/VST3/FASVAKT.vst3/Contents"
+          /usr/libexec/PlistBuddy -c 'Add :CFBundleIdentifier string com.phunkshunz.fasvakt.legacy' "$legacy_home/Library/Audio/Plug-Ins/VST3/FASVAKT.vst3/Contents/Info.plist"
+          mkdir -p "$legacy_home/Library/Audio/Plug-Ins/CLAP/FASVAKT.clap/Contents"
+          /usr/libexec/PlistBuddy -c 'Add :CFBundleIdentifier string com.phunkshunz.fasvakt.legacyclap' "$legacy_home/Library/Audio/Plug-Ins/CLAP/FASVAKT.clap/Contents/Info.plist"
+          HOME="$legacy_home" bash release/installera.command
+          test -f "$legacy_home/Library/Audio/Plug-Ins/CLAP/FASVAKT-Rhythm.clap/Contents/MacOS/FASVAKT"
+          test -f "$legacy_home/Library/Audio/Plug-Ins/VST3/FASVAKT-Rhythm.vst3/Contents/MacOS/FASVAKT"
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$legacy_home/Library/Audio/Plug-Ins/VST3/FASVAKT.vst3/Contents/Info.plist")" = com.phunkshunz.fasvakt.legacy
+          ditto -c -k --keepParent release FASVAKT-Intel-VST3-CLAP.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FASVAKT-Intel-VST3-CLAP
+          path: FASVAKT-Intel-VST3-CLAP.zip
