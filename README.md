@@ -1,4 +1,4 @@
-# FASVAKT 1.1.0 – Hybridinstrument
+# FASVAKT 1.1.1 – Hybridinstrument
 Egen DSP, inget samplat eller kopierat ljud. Framför allt korta, mörka
 rytmiska syntslag, organiska perkussiva rörelser och dub-stabs för minimal techno.
 312 fabriksrecept i 18 ljudmappar. De 240 äldre recepten har samma ID och ljud,
@@ -13,7 +13,7 @@ Spela MIDI eller
 slå på den 16-stegs host-synkroniserade sequencern. Varje steg kan ha egna toner,
 cent, velocity, gate, sannolikhet, 1–4 ratchets, slide, individuell mikrotiming och två parameterlås
 (Cutoff/Drive: −1 = av). Scala .scl, 19 och 24 EDO och tonartslås.
-Separat rollstyrd randomisering för Sound, Pattern, Groove och Modulation, plus Vary/Undo. DENSITY formar repetitiva fyra-stegsceller; CHAOS låter enstaka accenter muteras mjukt vid sista takten i fyrataktsfrasen. Tonarten och skalan låses.
+**SLUMPA LJUD** byter klang inom mappen utan att ändra frasen. **VARIERA** gör en mindre klangändring i det aktuella ljudet, också utan att ändra frasen. **SLUMPA MÖNSTER**, **SLUMPA GROOVE** och **SLUMPA MOD** ändrar varsin del separat. **ÅNGRA** tar tillbaka senaste åtgärden. DENSITY formar repetitiva fyra-stegsceller; CHAOS låter enstaka accenter muteras mjukt vid sista takten i fyrataktsfrasen. Tonarten och skalan låses.
 Gränssnittet är skalbart, med sparad SV/EN-knapp. MORPH blandar nuvarande ljud med valt mål. MORPH PRESET har kvar sitt befintliga
 0–239-intervall och sin automation. TONAL TARGET är 0 för det äldre målet eller
 1–72 för de nya mapparna i ordning. Värdprogrammets 240 befintliga programsiffror

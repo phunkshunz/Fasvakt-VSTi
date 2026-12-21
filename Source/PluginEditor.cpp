@@ -21,6 +21,9 @@ MeterUnit unitFor(const juce::String& id,bool integer){
  return MeterUnit::percent;
 }
 juce::String number(double v,int places=2){
+ if(!std::isfinite(v))return "0";
+ // JUCE's floating-point String constructor uses variable precision for 0.
+ if(places==0)return juce::String(static_cast<juce::int64>(std::llround(v)));
  if(std::abs(v)<std::pow(10.,-places)*.5)v=0;
  juce::String text(v,places);
  if(text.containsChar('.'))while(text.endsWithChar('0'))text=text.dropLastCharacters(1);
@@ -30,14 +33,14 @@ juce::String number(double v,int places=2){
 juce::String formatValue(double v,MeterUnit u,bool sv){
  switch(u){
  case MeterUnit::integer:return number(v,0);
- case MeterUnit::percent:return number(v*100,0)+" %";
+ case MeterUnit::percent:return number(v*100,std::abs(v)<.10?1:0)+" %";
  case MeterUnit::hz:return number(v,0)+" Hz";
  case MeterUnit::time:return v<1?number(v*1000,v<.01?1:0)+" ms":number(v,2)+" s";
  case MeterUnit::semitone:return number(v,2)+" st";
  case MeterUnit::cents:return number(v,0)+" ct";
  case MeterUnit::beats:return number(v,2)+(sv?" slag":" beat");
  case MeterUnit::cutoffLock:return v<0?(sv?"AV":"OFF"):number(v,0)+" Hz";
- case MeterUnit::driveLock:return v<0?(sv?"AV":"OFF"):number(v*100,0)+" %";
+ case MeterUnit::driveLock:return v<0?(sv?"AV":"OFF"):number(v*100,v<.10?1:0)+" %";
  case MeterUnit::micro:return number(v*100,1)+" %";
  default:return number(v,2);
  }
@@ -62,7 +65,33 @@ FasvaktEditor::Look::Look(){
  setColour(juce::TextButton::buttonColourId,ink);setColour(juce::TextButton::buttonOnColourId,accent);setColour(juce::TextButton::textColourOffId,cream);setColour(juce::TextButton::textColourOnId,juce::Colours::white);
  setColour(juce::ComboBox::backgroundColourId,steel);setColour(juce::ComboBox::textColourId,cream);setColour(juce::ComboBox::outlineColourId,ink);setColour(juce::ComboBox::arrowColourId,cream);
  setColour(juce::PopupMenu::backgroundColourId,steel);setColour(juce::PopupMenu::textColourId,cream);setColour(juce::PopupMenu::highlightedBackgroundColourId,accent);setColour(juce::PopupMenu::highlightedTextColourId,juce::Colours::white);
+ setColour(juce::TooltipWindow::backgroundColourId,ink);setColour(juce::TooltipWindow::textColourId,cream);setColour(juce::TooltipWindow::outlineColourId,accent);
  setColour(juce::Slider::textBoxTextColourId,ink);setColour(juce::Slider::textBoxOutlineColourId,line);setColour(juce::Slider::textBoxBackgroundColourId,panel);
+}
+juce::Font FasvaktEditor::Look::getTextButtonFont(juce::TextButton& button,int height){
+ const auto id=button.getComponentID();
+ if(id=="preset-previous"||id=="preset-next")return juce::FontOptions(float(height)*.84f,juce::Font::bold);
+ return juce::LookAndFeel_V4::getTextButtonFont(button,height);
+}
+juce::Font FasvaktEditor::Look::getComboBoxFont(juce::ComboBox& box){
+ auto font=juce::LookAndFeel_V4::getComboBoxFont(box);
+ if(box.getWidth()>1&&box.getWidth()<100)font.setHeight(12.5f);
+ return font;
+}
+void FasvaktEditor::Look::drawButtonText(juce::Graphics& g,juce::TextButton& b,bool hover,bool down){
+ const auto id=b.getComponentID();
+ const int pips=id=="roll-sound"?2:id=="roll-pattern"?3:id=="roll-groove"?4:id=="roll-mod"?5:0;
+ if(pips==0){juce::LookAndFeel_V4::drawButtonText(g,b,hover,down);return;}
+ auto box=b.getLocalBounds().reduced(8,3);
+ auto mark=box.removeFromLeft(19).withSizeKeepingCentre(15,15).toFloat().reduced(.6f);
+ g.setColour(cream.withAlpha(b.isEnabled()?1.f:.55f));
+ g.drawRoundedRectangle(mark,3.f,1.f);
+ const auto dot=[&](float x,float y){g.fillEllipse(mark.getX()+x*mark.getWidth()-1.f,mark.getY()+y*mark.getHeight()-1.f,2.f,2.f);};
+ dot(.28f,.28f);dot(.72f,.72f);
+ if(pips>=4){dot(.72f,.28f);dot(.28f,.72f);}
+ if(pips%2==1)dot(.5f,.5f);
+ g.setFont(getTextButtonFont(b,b.getHeight()));
+ g.drawFittedText(b.getButtonText(),box.withTrimmedLeft(4),juce::Justification::centred,1);
 }
 juce::Label* FasvaktEditor::Look::createSliderTextBox(juce::Slider& slider){
  auto* label=juce::LookAndFeel_V4::createSliderTextBox(slider);
@@ -138,6 +167,7 @@ void FasvaktEditor::applyPresetBrowserLanguage(){
  syncPresetBrowser(p.currentPreset.load());
 }
 void FasvaktEditor::syncPresetBrowser(int presetId){
+ syncedPreset=presetId;
  const auto folder=fx::browse::folderOf(presetId);
  presetFolder.setSelectedId(folder+1,juce::dontSendNotification);
  if(populatedPresetFolder!=folder){
@@ -166,6 +196,16 @@ void FasvaktEditor::browsePreset(bool forward){
 void FasvaktEditor::applyLanguage(){
  oldLanguage=p.swedish.load();language.setButtonText(oldLanguage?"SV / EN":"EN / SV");applyPresetBrowserLanguage();
  for(auto [b,name]:std::initializer_list<std::pair<juce::TextButton*,const char*>>{{&randomSound,"RND SOUND"},{&randomPattern,"RND PATTERN"},{&randomGroove,"RND GROOVE"},{&randomMod,"RND MOD"},{&variation,"VARY"},{&undo,"UNDO"},{&scala,"IMPORT .SCL"},{&keyLock,"KEY LOCK"}})b->setButtonText(tr(name));
+ const auto tip=[this](juce::TextButton& b,const char* sv,const char* en){
+  b.setTooltip(juce::String::fromUTF8(oldLanguage?sv:en));
+ };
+ tip(language,"Byt språk till engelska.","Switch language to Swedish.");
+ tip(randomSound,"Byter klang inom mappen. Behåller tonart, tempo och alla steg.","Pick a different sound in this folder. Keeps key, tempo and every step.");
+ tip(variation,"Gör en liten klangvariation. Toner, rytm och sequencer lämnas orörda.","Make a small sound variation. Keeps notes, rhythm and sequencer settings.");
+ tip(randomPattern,"Gör ett nytt mönster inom tonarten. Behåller klang och steglås.","Create a new pattern in the current key. Keeps sound and step locks.");
+ tip(randomGroove,"Varierar sväng, anslag, tajming och chans. Behåller toner och stegknappar.","Vary swing, accents, timing and chance. Keeps notes and step switches.");
+ tip(randomMod,"Varierar modulation. Ändrar inte mönstret.","Vary modulation without changing the pattern.");
+ tip(undo,"Ångra senaste slumpningen, variationen eller presetbytet.","Undo the last randomization, variation or preset change.");
  const char* labels[]={"01  OSCILLATOR / FILTER","02  MODULATION / VOICE","03  SEQUENCER","04  MIX / SPACE"};
  for(int i=0;i<4;++i)tabs[size_t(i)].setButtonText(tr(labels[i]));for(auto& b:stepSelect)b.setButtonText(tr("EDIT"));
  status.setText(juce::String::fromUTF8(oldLanguage?"REDO / EGEN DSP / ":"READY / OWN DSP / ")+juce::String(fx::bank::count)+(oldLanguage?" FABRIKSLJUD":" FACTORY SOUNDS"),juce::dontSendNotification);
@@ -198,10 +238,15 @@ FasvaktEditor::FasvaktEditor(FasvaktProcessor& proc):AudioProcessorEditor(proc),
  presetPosition.setJustificationType(juce::Justification::centredRight);
  std::array<juce::TextButton*,9> buttons={&randomSound,&randomPattern,&randomGroove,&randomMod,&variation,&undo,&scala,&keyLock,&language};
  for(auto* b:buttons)addAndMakeVisible(b);
- randomSound.onClick=[this]{p.randomize(0);};randomPattern.onClick=[this]{p.randomize(1);};randomGroove.onClick=[this]{p.randomize(2);};randomMod.onClick=[this]{p.randomize(3);};variation.onClick=[this]{p.randomize(4);};undo.onClick=[this]{p.undoChange();};
+ randomSound.setComponentID("roll-sound");randomPattern.setComponentID("roll-pattern");randomGroove.setComponentID("roll-groove");
+ randomMod.setComponentID("roll-mod");variation.setComponentID("sound-variation");undo.setComponentID("undo");language.setComponentID("language");
+ randomSound.onClick=[this]{p.randomize(0);syncPresetBrowser(p.currentPreset.load());};
+ randomPattern.onClick=[this]{p.randomize(1);};randomGroove.onClick=[this]{p.randomize(2);};
+ randomMod.onClick=[this]{p.randomize(3);};variation.onClick=[this]{p.randomize(4);};
+ undo.onClick=[this]{p.undoChange();syncPresetBrowser(p.currentPreset.load());};
  language.onClick=[this]{p.swedish=!p.swedish.load();applyLanguage();};
  keyLock.setClickingTogglesState(true);keyLock.setToggleState(p.keyLocked.load(),juce::dontSendNotification);keyLock.onClick=[this]{p.keyLocked=keyLock.getToggleState();};
- scala.onClick=[this]{chooser=std::make_unique<juce::FileChooser>("Importera Scala .scl",juce::File{},"*.scl");chooser->launchAsync(juce::FileBrowserComponent::openMode|juce::FileBrowserComponent::canSelectFiles,[safe=juce::Component::SafePointer<FasvaktEditor>(this)](const juce::FileChooser& f){if(safe==nullptr)return;auto file=f.getResult();if(file.existsAsFile()){bool ok=safe->p.importScale(file.loadFileAsString());safe->status.setText(juce::String::fromUTF8(ok?(safe->p.swedish.load()?"SCALA INLÄST":"SCALA LOADED"):(safe->p.swedish.load()?"OGILTIG SCALA":"INVALID SCALA")),juce::dontSendNotification);}});};
+ scala.onClick=[this]{chooser=std::make_unique<juce::FileChooser>(p.swedish.load()?"Importera Scala .scl":"Import Scala .scl",juce::File{},"*.scl");chooser->launchAsync(juce::FileBrowserComponent::openMode|juce::FileBrowserComponent::canSelectFiles,[safe=juce::Component::SafePointer<FasvaktEditor>(this)](const juce::FileChooser& f){if(safe==nullptr)return;auto file=f.getResult();if(file.existsAsFile()){bool ok=safe->p.importScale(file.loadFileAsString());safe->status.setText(juce::String::fromUTF8(ok?(safe->p.swedish.load()?"SCALA INLÄST":"SCALA LOADED"):(safe->p.swedish.load()?"OGILTIG SCALA":"INVALID SCALA")),juce::dontSendNotification);}});};
  const char* labels[]={"01  OSCILLATOR / FILTER","02  MODULATION / VOICE","03  SEQUENCER","04  MIX / SPACE"};
  for(int i=0;i<4;++i){tabs[i].setButtonText(labels[i]);tabs[i].onClick=[this,i]{showPage(i);};addAndMakeVisible(tabs[i]);}
  for(int i=0;i<16;++i){stepToggle[i].setButtonText(juce::String(i+1));stepToggle[i].setClickingTogglesState(true);stepToggle[i].onClick=[this,i]{p.stepChange(i,0,stepToggle[i].getToggleState()?1.f:0.f);};
@@ -291,7 +336,9 @@ void FasvaktEditor::resized(){
 }
 void FasvaktEditor::timerCallback(){
  if(oldLanguage!=p.swedish.load())applyLanguage();
- if(const auto id=p.currentPreset.load();presets.getSelectedId()!=id+1)syncPresetBrowser(id);
+ // Compare processor updates against the last synced value, not against an
+ // in-flight ComboBox selection whose JUCE onChange is still queued.
+ if(const auto id=p.currentPreset.load();syncedPreset!=id)syncPresetBrowser(id);
  keyLock.setToggleState(p.keyLocked.load(),juce::dontSendNotification);
  if(selectedPage==2)for(int i=0;i<16;++i){stepToggle[i].setToggleState(p.stepValue(i,0)>.5f,juce::dontSendNotification);stepSelect[i].setToggleState(i==selectedStep,juce::dontSendNotification);stepToggle[i].setColour(juce::TextButton::buttonOnColourId,i==p.displayStep.load()?accent.brighter(.55f):accent);}
  repaint(juce::Rectangle<int>(getWidth()-367,0,100,62));

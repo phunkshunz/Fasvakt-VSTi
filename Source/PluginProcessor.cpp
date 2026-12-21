@@ -54,7 +54,14 @@ void FasvaktProcessor::loadPreset(int p){
  change(fx::ArpOn,seq);writePattern(pr.pattern);currentPreset=p;if(p<fx::bank::legacyCount)legacyHostProgram=p;
 }
 void FasvaktProcessor::randomize(int what){
- saveUndo();const auto folder=fx::bank::folderOf(currentPreset.load());const int idx=fx::bank::firstIn(folder)+random.nextInt(fx::bank::sizeOf(folder));auto pr=fx::preset(idx);auto rnd=[&](float lo,float hi){return lo+(hi-lo)*random.nextFloat();};
+ saveUndo();
+ const int current=currentPreset.load();
+ const auto folder=fx::bank::folderOf(current);
+ const int count=fx::bank::sizeOf(folder);
+ int offset=random.nextInt(what==0&&count>1?count-1:count);
+ if(what==0&&count>1&&offset>=fx::bank::positionOf(current))++offset; // a sound roll always leaves the current patch
+ const int idx=fx::bank::firstIn(folder)+offset;
+ auto pr=fx::preset(idx);auto rnd=[&](float lo,float hi){return lo+(hi-lo)*random.nextFloat();};
  if(what==0){for(int i=0;i<fx::ArpOn;++i){if(i==fx::Master||i==fx::Macro1||i==fx::Macro2||i==fx::Macro3||i==fx::Macro4)continue;change(i,pr.sound[i]);}currentPreset=idx;if(idx<fx::bank::legacyCount)legacyHostProgram=idx;}
  else if(what==1){
   // Role-aware cells: one motif repeated 4 times with a final reply.

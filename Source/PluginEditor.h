@@ -6,7 +6,7 @@ public:
  void paint(juce::Graphics&)override;void resized()override;
 private:
  struct Look : juce::LookAndFeel_V4 {
-  Look();juce::Label* createSliderTextBox(juce::Slider&)override;void drawButtonBackground(juce::Graphics&,juce::Button&,const juce::Colour&,bool,bool)override;void drawRotarySlider(juce::Graphics&,int,int,int,int,float,float,float,juce::Slider&)override;
+  Look();juce::Font getTextButtonFont(juce::TextButton&,int)override;juce::Font getComboBoxFont(juce::ComboBox&)override;void drawButtonText(juce::Graphics&,juce::TextButton&,bool,bool)override;juce::Label* createSliderTextBox(juce::Slider&)override;void drawButtonBackground(juce::Graphics&,juce::Button&,const juce::Colour&,bool,bool)override;void drawRotarySlider(juce::Graphics&,int,int,int,int,float,float,float,juce::Slider&)override;
  };
  struct Control : juce::Component {
   Control(FasvaktProcessor&,const juce::String&,const juce::String&,const juce::String& choices={},bool integer=false);
@@ -14,11 +14,11 @@ private:
   juce::Label label;juce::Slider knob;juce::ComboBox selector;
   std::unique_ptr<APVTS::SliderAttachment> sa;std::unique_ptr<APVTS::ComboBoxAttachment> ca;bool isChoice=false;
  };
- FasvaktProcessor& p;Look look;
+ FasvaktProcessor& p;Look look;juce::TooltipWindow tips{this,600};
  juce::ComboBox presetFolder,presets;
  juce::TextButton presetPrevious,presetNext;
  juce::Label presetFolderLabel,presetLabel,presetPosition;
- int populatedPresetFolder=-1;
+ int populatedPresetFolder=-1,syncedPreset=-1;
  void applyPresetBrowserLanguage();
  void syncPresetBrowser(int presetId);
  void selectBrowsePreset(int presetId);
