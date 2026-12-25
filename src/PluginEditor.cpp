@@ -109,7 +109,7 @@ void FasvaktPanel::resized(){
 }
 void FasvaktPanel::paint(Graphics&g){
  g.fillAll(dark);box(g,{8,8,984,62},paper);box(g,{8,78,984,56},panel);box(g,{8,143,308,366},panel);box(g,{325,143,667,366},panel);box(g,{8,518,984,232},panel);
- label(g,{25,13,255,52},"FASVAKT",38,teal,true);label(g,{279,16,285,45},"MASKINHALLEN  ·  1.4.0",20,ink,true);
+ label(g,{25,13,255,52},"FASVAKT",38,teal,true);label(g,{279,16,285,45},"MASKINHALLEN  /  1.4.0",20,ink,true);
  label(g,{20,89,55,33},tr("ROLE","ROLL"),15);label(g,{496,89,60,33},tr("GROUP","GRUPP"),15);
  const int role=roundToInt(proc.apvts.getRawParameterValue("role")->load()),state=proc.pairState.load();
  String link;Colour lc=teal;
@@ -144,12 +144,12 @@ void FasvaktPanel::paint(Graphics&g){
  label(g,{340,409,158,29},tr("REF","REF")+String("  ")+(active?tr("ACTIVE","AKTIV"):tr("WAIT","VÄNTA")),15,active?teal:ink);
  label(g,{502,409,163,29},"CORR "+String(m.corr.load(),2),15);
  label(g,{667,409,154,29},tr("SHIFT","FLYTT")+String(" ")+String(m.delayMs.load(),1)+" ms",15);
- label(g,{825,409,153,29},"Δ "+String(m.gainDb.load(),1)+" dB",16,teal,true,Justification::centredRight);
+ label(g,{825,409,153,29},String(m.gainDb.load()>=0?"+":"")+String(m.gainDb.load(),1)+" dB",16,teal,true,Justification::centredRight);
  label(g,{341,462,64,35},tr("BAND","BAND"),14);
  label(g,{23,525,934,34},tr("03   FINE CONTROL","03   FINJUSTERING"),21);g.setColour(line);g.drawHorizontalLine(561,22.f,977.f);
  String names[]={tr("MONO","MONO"),tr("MAX SHIFT","MAX FLYTT"),tr("OFFSET","OFFSET"),tr("RESPONSE","SVARSTID"),tr("OUTPUT","UT")};
  for(int i=0;i<5;++i){label(g,{13+i*142,565,130,22},names[i],16,ink,true,Justification::centred);String val=i==0?(fine[i].getValue()<20?tr("OFF","AV"):String(roundToInt(fine[i].getValue()))+" Hz"):i==1||i==2?String(fine[i].getValue(),1)+" ms":i==3?String(fine[i].getValue(),2)+" s":String(fine[i].getValue(),1)+" dB";label(g,{13+i*142,687,130,38},val,16,ink,true,Justification::centred);}
- auto dbText=[](float v){return v<-85?String("— dB"):String(v,1)+" dB";};
+ auto dbText=[](float v){return v<-85?String("-- dB"):String(v,1)+" dB";};
  label(g,{755,575,133,26},tr("BEFORE","FÖRE"),14);label(g,{882,575,93,26},dbText(m.beforeDb.load()),14,ink,true,Justification::centredRight);meter(g,{755,601,220,19},m.beforeDb.load(),Colour(0xffaaa99a));
  label(g,{755,633,133,26},tr("AFTER","EFTER"),14);label(g,{882,633,93,26},dbText(m.afterDb.load()),14,ink,true,Justification::centredRight);meter(g,{755,659,220,19},m.afterDb.load(),bright);
 }
