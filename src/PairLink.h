@@ -32,6 +32,7 @@ class PairLink {
  struct Frame {std::atomic<uint64_t> seq{0},time{0},epoch{0},payload{0};};
  struct Group {std::atomic<uint64_t> lease{0},epoch{0};std::atomic<uint32_t> rate{0};Frame reference[frames];};
  struct Shared {std::atomic<uint64_t> magic{0};Group group[groups];};
+static constexpr size_t mappingBytes=(sizeof(Shared)+16383u)&~size_t(16383u); // Darwin reports page-rounded shm size, use common 16 KiB boundary.
 public:
  enum State{Off=0,Waiting=1,Linked=2,Collision=3,NoTimeline=4,Unavailable=5};
  PairLink()=default;~PairLink(){close();}
@@ -39,21 +40,21 @@ public:
  bool open(){
   close();bool created=false;
 #if defined(_WIN32)
-  mapping=CreateFileMappingA(INVALID_HANDLE_VALUE,nullptr,PAGE_READWRITE,0,(DWORD)sizeof(Shared),"Local\\PhunkshunzFasvaktPhasePairV140");
+  mapping=CreateFileMappingA(INVALID_HANDLE_VALUE,nullptr,PAGE_READWRITE,0,(DWORD)mappingBytes,"Local\\PhunkshunzFasvaktPhasePairV140P");
   if(!mapping)return false;created=GetLastError()!=ERROR_ALREADY_EXISTS;
-  ptr=static_cast<Shared*>(MapViewOfFile(mapping,FILE_MAP_ALL_ACCESS,0,0,sizeof(Shared)));
+  ptr=static_cast<Shared*>(MapViewOfFile(mapping,FILE_MAP_ALL_ACCESS,0,0,mappingBytes));
   if(!ptr){CloseHandle(mapping);mapping=nullptr;return false;}
 #else
   // POSIX shm names are user-scoped and mode 0600; no project filenames or paths are stored.
   // macOS POSIX name length is bounded; include UID.
-  char name[32]{};auto uid=(unsigned)getuid();std::snprintf(name,sizeof(name),"/phk-fsv140-%u",uid);
+  char name[32]{};auto uid=(unsigned)getuid();std::snprintf(name,sizeof(name),"/phk-fsv140p-%u",uid);
   int fd=shm_open(name,O_RDWR|O_CREAT|O_EXCL,0600);
-  if(fd>=0){created=true;if(ftruncate(fd,(off_t)sizeof(Shared))!=0){::close(fd);shm_unlink(name);return false;}}
+  if(fd>=0){created=true;if(ftruncate(fd,(off_t)mappingBytes)!=0){::close(fd);shm_unlink(name);return false;}}
   else if(errno==EEXIST)fd=shm_open(name,O_RDWR,0600);
   if(fd<0)return false;struct stat st{};bool ok=false;
-  for(int tries=0;tries<20;++tries){if(fstat(fd,&st)==0&&st.st_size==(off_t)sizeof(Shared)&&st.st_uid==getuid()&&(st.st_mode&077)==0){ok=true;break;}std::this_thread::sleep_for(std::chrono::milliseconds(2));}
+  for(int tries=0;tries<20;++tries){if(fstat(fd,&st)==0&&st.st_size==(off_t)mappingBytes&&st.st_uid==getuid()&&(st.st_mode&077)==0){ok=true;break;}std::this_thread::sleep_for(std::chrono::milliseconds(2));}
   if(!ok){::close(fd);return false;}
-  void* addr=mmap(nullptr,sizeof(Shared),PROT_READ|PROT_WRITE,MAP_SHARED,fd,0);::close(fd);
+  void* addr=mmap(nullptr,mappingBytes,PROT_READ|PROT_WRITE,MAP_SHARED,fd,0);::close(fd);
   if(addr==MAP_FAILED)return false;ptr=static_cast<Shared*>(addr);
 #endif
   if(created){new(ptr) Shared();ptr->magic.store(magicValue,std::memory_order_release);}
@@ -76,7 +77,7 @@ public:
 #if defined(_WIN32)
    UnmapViewOfFile(ptr);
 #else
-   munmap(ptr,sizeof(Shared));
+   munmap(ptr,mappingBytes);
 #endif
    ptr=nullptr;
   }
