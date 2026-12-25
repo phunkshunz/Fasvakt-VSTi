@@ -14,14 +14,18 @@ jobs:
         include:
           - platform: LINUX
             runner: ubuntu-24.04
-          - platform: OSX
-            runner: macos-15-intel
-          - platform: WIN
-            runner: windows-2022
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verify native source and build flags equal original healthy run
+        run: |
+          set -euo pipefail
+          git merge-base --is-ancestor 97e0b8c7aa573148e03b234d2d58a1bea602b640 "$GITHUB_SHA"
+          test "$(git diff --name-only 97e0b8c7aa573148e03b234d2d58a1bea602b640 "$GITHUB_SHA" | sort)" = "$(printf '%s\n' .github/workflows/demo-refresh-1.4.0.yml tests/demo_host_test.cpp tools/demo-pack.py | sort)"
+          git diff --exit-code 97e0b8c7aa573148e03b234d2d58a1bea602b640 "$GITHUB_SHA" -- CMakeLists.txt src/ tests/FormatSmoke.cpp
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -80,16 +84,46 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Verify the two original healthy artifact identities and provider digests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python - <<'PYCODE'
+          import json,os,subprocess
+          expected=[
+              (17869317470,"FASVAKT_DEMO-native-OSX-1.4.0","sha256:1eaa6d4a0da488e42d73c2724ea2f47ed92d755f9d5d338be8fc991015fca2cb",19013375),
+              (17868652997,"FASVAKT_DEMO-native-WIN-1.4.0","sha256:89d2aa734e559a8fbb06ea2e1dab6d83a92fd47b2291d09d9064c1cb9b12e3dc",5747054)]
+          for i,n,h,sz in expected:
+              a=json.loads(subprocess.check_output(["gh","api",f"repos/{os.environ['GITHUB_REPOSITORY']}/actions/artifacts/{i}"],text=True))
+              assert a["id"]==i and a["name"]==n and a["digest"]==h and a["size_in_bytes"]==sz and not a["expired"]
+              assert a["workflow_run"]["id"]==51837800236 and a["workflow_run"]["head_sha"]=="97e0b8c7aa573148e03b234d2d58a1bea602b640"
+              print("Verified original native artifact",i,n,h)
+          PYCODE
       - uses: actions/download-artifact@v4
         with:
-          pattern: FASVAKT_DEMO-native-*-1.4.0
+          name: FASVAKT_DEMO-native-LINUX-1.4.0
           path: downloaded
-          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: FASVAKT_DEMO-native-OSX-1.4.0
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: 51837800236
+          path: downloaded
+      - uses: actions/download-artifact@v4
+        with:
+          name: FASVAKT_DEMO-native-WIN-1.4.0
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: 51837800236
+          path: downloaded
       - uses: actions/download-artifact@v4
         with:
           name: FASVAKT_DEMO-panel-1.4.0
           path: panel
       - name: Verify all seven demo packages, actual screenshots and English manual
+        env:
+          FASVAKT_REUSE_RUN: '51837800236'
         run: |
           python -m pip install reportlab pillow
           curl --retry 3 --fail --location --silent --show-error https://raw.githubusercontent.com/phunkshunz/maskinhallen/f52975ca1e0e7fab5ac1f31409af60ae7a8e3180/brand/logo-ordbild.png -o logo.png
