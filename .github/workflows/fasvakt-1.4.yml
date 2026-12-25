@@ -1,0 +1,133 @@
+name: FASVAKT 1.4.0 phase tool - seven formats
+on:
+  push:
+    branches: [dot/fasvakt-phase-1.4.0]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      reuse: ${{ steps.plan.outputs.reuse }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          echo 'matrix={"include":[{"platform":"LINUX","runner":"ubuntu-24.04"},{"platform":"OSX","runner":"macos-15-intel"},{"platform":"WIN","runner":"windows-2022"}]}' >> "$GITHUB_OUTPUT"
+          echo "reuse=false" >> "$GITHUB_OUTPUT"
+  native:
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - if: matrix.platform == 'LINUX'
+        run: sudo apt-get update && sudo apt-get install -y cmake ninja-build clang libasound2-dev libx11-dev libxext-dev libxinerama-dev libxrandr-dev libxcursor-dev libxtst-dev libxcomposite-dev libxrender-dev libfreetype6-dev libfontconfig1-dev libgl1-mesa-dev libglu1-mesa-dev mesa-common-dev pkg-config zip xvfb xauth
+      - name: Numerical phase and cross-process pair tests
+        if: matrix.platform == 'LINUX'
+        run: |
+          clang++ -std=c++17 -O2 -pthread -Isrc tests/engine_test.cpp -o engine_test
+          ./engine_test
+      - name: Configure Linux
+        if: matrix.platform == 'LINUX'
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DFASVAKT_TESTS=ON -DFASVAKT_SNAPSHOT=ON -DFASVAKT_FORMATS=VST3
+      - name: Configure Intel and Apple Silicon
+        if: matrix.platform == 'OSX'
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release '-DCMAKE_OSX_ARCHITECTURES=x86_64;arm64' -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 '-DFASVAKT_FORMATS=VST3;AU' -DFASVAKT_TESTS=ON
+      - name: Configure Windows
+        if: matrix.platform == 'WIN'
+        run: cmake -S . -B build -A x64 -DFASVAKT_FORMATS=VST3 -DFASVAKT_TESTS=ON
+      - name: Native Mac and Windows phase diagnostics
+        if: matrix.platform != 'LINUX'
+        run: |
+          cmake --build build --config Release --parallel 3 --target fasvakt_engine_test
+          python -c "import pathlib,subprocess; a=[p for p in pathlib.Path('build').rglob('fasvakt_engine_test*') if p.is_file() and p.name in ('fasvakt_engine_test','fasvakt_engine_test.exe')]; assert len(a)==1,a; subprocess.run([str(a[0].resolve())],check=True)"
+      - name: Build VST3 and CLAP 
+        run: cmake --build build --config Release --parallel 3 --target Fasvakt_VST3 Fasvakt_CLAP fasvakt_format_smoke
+      - name: Build AU
+        if: matrix.platform == 'OSX'
+        run: cmake --build build --config Release --parallel 3 --target Fasvakt_AU
+      - name: Verify native plugin entries and CLAP geometry (Linux)
+        if: matrix.platform == 'LINUX'
+        run: xvfb-run -a python tools/verify-built.py LINUX
+      - name: Verify native plugin entries and CLAP geometry (Mac and Windows)
+        if: matrix.platform != 'LINUX'
+        run: python tools/verify-built.py ${{ matrix.platform }}
+      - name: DSP regression
+        if: matrix.platform == 'LINUX'
+        run: |
+          cmake --build build --parallel 3 --target FasvaktHostTest
+          export HOME=$(mktemp -d)
+          xvfb-run -a build/FasvaktHostTest_artefacts/Release/FasvaktHostTest
+      - name: Render actual native product panel at all supported sizes
+        if: matrix.platform == 'LINUX'
+        run: |
+          cmake --build build --parallel 3 --target FasvaktSnapshot
+          mkdir -p panel
+          export HOME=$(mktemp -d)
+          xvfb-run -a -s "-screen 0 2560x1600x24" build/FasvaktSnapshot_artefacts/Release/FasvaktSnapshot panel
+      - uses: actions/upload-artifact@v4
+        if: matrix.platform == 'LINUX'
+        with:
+          name: FASVAKT-panel-1.4.0
+          path: panel/*.png
+          if-no-files-found: error
+          retention-days: 90
+      - name: Package native binaries
+        run: python tools/pack-dsp.py FASVAKT Fasvakt 1.4.0 ${{ matrix.platform }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FASVAKT-${{ matrix.platform }}-1.4.0
+          path: packaged/*.zip
+          if-no-files-found: error
+          retention-days: 30
+  combine:
+    runs-on: ubuntu-24.04
+    needs: [plan, native]
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: FASVAKT-[LOW]*-1.4.0
+          path: downloaded
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: FASVAKT-panel-1.4.0
+          path: panel
+      - name: Build and verify 7 customer packages and owner archive
+        run: |
+          python -m pip install reportlab pillow
+          curl --retry 3 --fail --location --silent --show-error https://raw.githubusercontent.com/phunkshunz/maskinhallen/f52975ca1e0e7fab5ac1f31409af60ae7a8e3180/brand/logo-ordbild.png -o logo.png
+          python tools/pack-final.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FASVAKT_1.4.0_ALL_FORMATS
+          path: final/*
+          if-no-files-found: error
+          retention-days: 90
+      - name: Save verified packages as a distinct draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "fasvakt-final-1.4.0-${GITHUB_RUN_ID}" final/*.zip final/*.pdf final/QA_PACKAGE.json --draft --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" --title "FASVAKT 1.4.0 — Maskinhallen format packages" --notes "Native candidate builds, conservative phase tool, paired reference, exact manufacturer, stable identifiers; 7 distinct customer ZIPs and owner archive. Mac universal ad-hoc signed, Windows x64, Linux x64. DAW listening checks pending. Not notarized."

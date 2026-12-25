@@ -19,7 +19,7 @@ namespace stil
 const juce::Colour ground = tema::paper, panel = tema::paperHi, raised = tema::paperLo, cell { 0xffd9d1c1 },
                    line { 0xffcfc6b5 }, line2 { 0xffb9b1a2 }, rim { 0xff9b9486 },
                    ink = tema::ink, ink2 = tema::inkSoft, ink3 { 0xff7d776b },
-                   sodium = tema::accent, cold { 0xff3c6e9e },
+                   sodium { 0xff2f7288 }, cold { 0xff5aa8b8 },
                    knob = tema::knob, knobInk = tema::paperHi;
 
 inline juce::Typeface::Ptr load (const char* file)
@@ -53,67 +53,39 @@ inline juce::Font mono (float size)
 }
 } // namespace stil
 
-#include "Mini.h"
-#include "Skop.h"
 
-class FasLnF : public juce::LookAndFeel_V4
-{
+class FasLnF : public juce::LookAndFeel_V4{
 public:
-    FasLnF();
-    void drawRotarySlider (juce::Graphics&, int x, int y, int w, int h, float pos, float a0, float a1, juce::Slider&) override;
-    void drawLinearSlider (juce::Graphics&, int x, int y, int w, int h, float pos, float minPos, float maxPos, juce::Slider::SliderStyle, juce::Slider&) override;
-    void drawButtonBackground (juce::Graphics&, juce::Button&, const juce::Colour&, bool over, bool down) override;
-    void drawButtonText (juce::Graphics&, juce::TextButton&, bool over, bool down) override;
-    juce::Font getPopupMenuFont() override { return stil::text (14.0f, false, 0.02f); }
-    void drawPopupMenuBackground (juce::Graphics&, int w, int h) override;
-    void drawTooltip (juce::Graphics&, const juce::String&, int w, int h) override;
+ FasLnF();
+ void drawRotarySlider(juce::Graphics&,int,int,int,int,float,float,float,juce::Slider&) override;
+ void drawButtonBackground(juce::Graphics&,juce::Button&,const juce::Colour&,bool,bool) override;
+ void drawButtonText(juce::Graphics&,juce::TextButton&,bool,bool) override;
+ juce::Font getPopupMenuFont() override{return stil::text(14.f,false,.01f);}
 };
-
-class FasvaktPanel : public juce::Component, private juce::Timer
-{
+class FasvaktPanel : public juce::Component,private juce::Timer{
 public:
-    FasvaktPanel (FasvaktProcessor&, std::function<void()> bytSprak);
-    ~FasvaktPanel() override;
-
-    void paint (juce::Graphics&) override;
-    void paintOverChildren (juce::Graphics&) override;
-    void resized() override;
-
+ FasvaktPanel(FasvaktProcessor&,std::function<void()>);
+ void paint(juce::Graphics&) override;void resized() override;
 private:
-    void timerCallback() override;
-    void setChoice (int mode);
-    void setPol (int index);
-    void visaPresetMeny();
-
-    FasvaktProcessor& proc;
-    juce::Slider knob, ut;
-    mini::Knob minis[4];
-    juce::TextButton lage[3], frys, nolla, polKnapp, hor, prev, next, namn;
-    sprak::Knapp sprakKnapp;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> knobAtt, utAtt;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> frysAtt, horAtt;
-    float lGain = 0;
-    int shownPreset = -1;
-    juce::Rectangle<int> knobArea, readArea, lampArea, utRow, miniArea, skopArea;
-    int seenPol = -1;
+ void timerCallback() override;void update();void set(const char*,float);void presets();void step(int);void setup(juce::Slider&,const char*,double);
+ juce::String tr(const char*,const char*)const;juce::String presetName(int)const;
+ FasvaktProcessor& proc;
+ juce::TextButton prev,next,preset,lang,roles[3],bands[3],polarity[3],learn,hold,reset,compare,audition;
+ juce::ComboBox group;
+ juce::Slider align,fine[5];
+ using SA=juce::AudioProcessorValueTreeState::SliderAttachment;
+ using BA=juce::AudioProcessorValueTreeState::ButtonAttachment;
+ std::vector<std::unique_ptr<SA>> sliders;std::vector<std::unique_ptr<BA>> buttons;
+ std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> groupAttach;
 };
-
-class FasvaktEditor : public juce::AudioProcessorEditor
-{
+class FasvaktEditor:public juce::AudioProcessorEditor{
 public:
-    explicit FasvaktEditor (FasvaktProcessor&);
-    ~FasvaktEditor() override;
-    void paint (juce::Graphics& g) override { g.fillAll (stil::ground); }
-    void resized() override;
-
+ explicit FasvaktEditor(FasvaktProcessor&);~FasvaktEditor()override;
+ void paint(juce::Graphics&g)override{g.fillAll(juce::Colour(0xff242626));}
+ void resized()override;
 private:
-    void byggPanel();
-
-    FasvaktProcessor& proc;
-    FasLnF lnf;
-    juce::TooltipWindow tips { this, 700 };
-    std::unique_ptr<FasvaktPanel> panel;
-    licens::Ruta licensRuta;
-
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (FasvaktEditor)
+ void rebuild();
+ FasvaktProcessor& proc;FasLnF lnf;juce::TooltipWindow tips{this,700};
+ std::unique_ptr<FasvaktPanel> panel;licens::Ruta licensRuta;
+ JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(FasvaktEditor)
 };

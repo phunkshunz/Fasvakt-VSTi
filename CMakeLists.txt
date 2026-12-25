@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(FASVAKT VERSION 1.3.0)
+project(FASVAKT VERSION 1.4.0)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -36,8 +36,9 @@ else()
     set(PHZ_CODE Fsvk)
     set(PHZ_LV2 "https://phunkshunz.github.io/lv2/Fasvakt")
 endif()
+set(FASVAKT_FORMATS "VST3;AU;${PHZ_EXTRA_FORMATS}" CACHE STRING "Formats")
 juce_add_plugin(Fasvakt
-    COMPANY_NAME "Phunkshunz AUDIO"
+    COMPANY_NAME "Phunkshunz Audio"
     PRODUCT_NAME "${PHZ_NAME}"
     BUNDLE_ID "${PHZ_BUNDLE}"
     PLUGIN_MANUFACTURER_CODE Phnk
@@ -51,7 +52,7 @@ juce_add_plugin(Fasvakt
     VST3_CATEGORIES Fx Tools
     AU_MAIN_TYPE kAudioUnitType_Effect
     LV2URI "${PHZ_LV2}"
-    FORMATS VST3 AU ${PHZ_EXTRA_FORMATS})
+    FORMATS ${FASVAKT_FORMATS})
 
 target_sources(Fasvakt
     PRIVATE
@@ -77,7 +78,6 @@ target_link_libraries(Fasvakt
         juce::juce_audio_utils
     PUBLIC
         juce::juce_recommended_config_flags
-        juce::juce_recommended_lto_flags
         juce::juce_recommended_warning_flags)
 
 # Linux: inget ljudkort och inga X-tillägg behövs för en plugin
@@ -94,4 +94,34 @@ if(FASVAKT_SNAPSHOT)
     target_compile_definitions(FasvaktSnapshot PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_STANDALONE_APPLICATION=0
         JUCE_USE_XRANDR=0 JUCE_USE_XINERAMA=0 JUCE_USE_XCURSOR=0 JUCE_USE_XRENDER=0 JUCE_USE_XSHM=0 JUCE_ALSA=0 JUCE_JACK=0)
     target_link_libraries(FasvaktSnapshot PRIVATE FasvaktData juce::juce_audio_utils juce::juce_dsp PUBLIC juce::juce_recommended_config_flags)
+endif()
+
+set(CLAP_JUCE_EXTENSIONS_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+FetchContent_Declare(clapjuce GIT_REPOSITORY https://github.com/free-audio/clap-juce-extensions.git GIT_TAG cacbc07d54a86f35c2c4430ab37cdb57b6b746da GIT_SUBMODULES_RECURSE TRUE)
+FetchContent_MakeAvailable(clapjuce)
+clap_juce_extensions_plugin(TARGET Fasvakt CLAP_ID "${PHZ_BUNDLE}" CLAP_FEATURES audio-effect utility stereo)
+option(FASVAKT_TESTS "Build host and format diagnostics" OFF)
+if(FASVAKT_SNAPSHOT)
+  target_include_directories(FasvaktSnapshot PRIVATE src)
+  target_compile_definitions(FasvaktSnapshot PRIVATE JUCE_MODAL_LOOPS_PERMITTED=1 FASVAKT_DEMO=0 JUCE_USE_UTF8=1)
+endif()
+if(MSVC)
+  target_compile_options(Fasvakt PRIVATE /utf-8 /bigobj)
+endif()
+if(FASVAKT_TESTS)
+  juce_add_console_app(FasvaktHostTest PRODUCT_NAME FasvaktHostTest)
+  target_sources(FasvaktHostTest PRIVATE tests/host_test.cpp src/PluginProcessor.cpp src/PluginEditor.cpp)
+  target_include_directories(FasvaktHostTest PRIVATE src)
+  target_compile_definitions(FasvaktHostTest PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_STANDALONE_APPLICATION=0 JUCE_MODAL_LOOPS_PERMITTED=1 FASVAKT_DEMO=0 JUCE_ALSA=0 JUCE_JACK=0 JUCE_USE_XRANDR=0 JUCE_USE_XINERAMA=0 JUCE_USE_XCURSOR=0 JUCE_USE_XRENDER=0 JUCE_USE_XSHM=0)
+  target_link_libraries(FasvaktHostTest PRIVATE FasvaktData juce::juce_audio_utils juce::juce_dsp)
+  add_executable(fasvakt_engine_test tests/engine_test.cpp)
+  target_include_directories(fasvakt_engine_test PRIVATE src)
+  find_package(Threads REQUIRED)
+  target_link_libraries(fasvakt_engine_test PRIVATE Threads::Threads)
+  if(MSVC)
+    target_compile_options(fasvakt_engine_test PRIVATE /utf-8)
+  endif()
+  add_executable(fasvakt_format_smoke tests/FormatSmoke.cpp)
+  target_include_directories(fasvakt_format_smoke PRIVATE "${JUCE_MODULES_DIR}/juce_audio_processors/format_types/VST3_SDK")
+  target_link_libraries(fasvakt_format_smoke PRIVATE clap-core ${CMAKE_DL_LIBS})
 endif()

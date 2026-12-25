@@ -1,462 +1,167 @@
 #include "PluginEditor.h"
-
 using namespace juce;
-
-namespace
-{
-constexpr int W = 300, H = 600;
-String U (const char* s) { return sprak::tr (String::fromUTF8 (s)); }
+namespace {constexpr int W=1000,H=758;
+const Colour dark{0xff282b2a}, teal{0xff2f7288}, bright{0xff71bbc8}, paper{0xffeee9dc}, panel{0xffe6e1d4}, line{0xff9d9787}, ink{0xff262a28};
+void box(Graphics& g,Rectangle<int> r,Colour c){g.setColour(c);g.fillRoundedRectangle(r.toFloat(),5);g.setColour(line);g.drawRoundedRectangle(r.toFloat().reduced(.6f),5,1.2f);}
+void label(Graphics&g,Rectangle<int> r,const String& v,float size=16,Colour c=ink,bool bold=true,Justification j=Justification::centredLeft){g.setColour(c);g.setFont(stil::text(size,bold,.02f));g.drawFittedText(v,r,j,1,.75f);}
+void meter(Graphics&g,Rectangle<int> r,float db,Colour c){g.setColour(dark);g.fillRoundedRectangle(r.toFloat(),2);float f=jlimit(0.f,1.f,(db+60.f)/66.f);for(int i=0;i<24;i++){int x=r.getX()+3+i*(r.getWidth()-6)/24;int x2=r.getX()+3+(i+1)*(r.getWidth()-6)/24;g.setColour((i/24.f<f)?c:Colour(0xff3d4140));g.fillRect(x,r.getY()+3,jmax(1,x2-x-1),r.getHeight()-6);}}
 }
-
-//==============================================================================
-FasLnF::FasLnF()
-{
-    setColour (ResizableWindow::backgroundColourId, stil::ground);
-    setColour (PopupMenu::backgroundColourId, stil::raised);
-    setColour (PopupMenu::textColourId, stil::ink);
-    setColour (PopupMenu::highlightedBackgroundColourId, stil::sodium.withAlpha (0.25f));
-    setColour (PopupMenu::highlightedTextColourId, stil::ink);
-    setColour (PopupMenu::headerTextColourId, stil::ink3);
-    setColour (TooltipWindow::backgroundColourId, stil::raised);
-    setColour (TooltipWindow::textColourId, stil::ink);
+FasLnF::FasLnF(){
+ setColour(ComboBox::backgroundColourId,dark);setColour(ComboBox::textColourId,paper);
+ setColour(ComboBox::outlineColourId,line);setColour(ComboBox::arrowColourId,paper);
+ setColour(PopupMenu::backgroundColourId,paper);setColour(PopupMenu::textColourId,ink);
+ setColour(PopupMenu::highlightedBackgroundColourId,teal);setColour(PopupMenu::highlightedTextColourId,paper);
+ setColour(TooltipWindow::backgroundColourId,paper);setColour(TooltipWindow::textColourId,ink);
 }
-
-// Den stora ratten: streckad skala, orange båge upp till värdet, kolgrått lock, vit visare, värdet i mitten.
-void FasLnF::drawRotarySlider (Graphics& g, int x, int y, int w, int h, float pos, float a0, float a1, Slider& s)
-{
-    const auto area = Rectangle<float> ((float) x, (float) y, (float) w, (float) h);
-    if (s.getProperties().contains ("mini")) { mini::draw (g, area, pos, a0, a1, s); return; }
-    const float size = jmin (area.getWidth(), area.getHeight());
-    const auto c = area.getCentre();
-    const float ringR = size * 0.5f - 8.0f;
-    const float angle = a0 + pos * (a1 - a0);
-    const float thick = jmax (6.0f, size * 0.042f);
-
-    Path track;
-    track.addCentredArc (c.x, c.y, ringR, ringR, 0.0f, a0, a1, true);
-    Path dashed;
-    const float dashes[] = { 2.0f, 7.0f };
-    PathStrokeType (thick).createDashedStroke (dashed, track, dashes, 2);
-    g.setColour (stil::line2);
-    g.fillPath (dashed);
-
-    if (pos > 0.002f)
-    {
-        Path value;
-        value.addCentredArc (c.x, c.y, ringR, ringR, 0.0f, a0, angle, true);
-        g.setColour (stil::sodium);
-        g.strokePath (value, PathStrokeType (thick));
-    }
-
-    const float capR = size * 0.325f;
-    g.setColour (stil::knob);
-    g.fillEllipse (Rectangle<float> (capR * 2, capR * 2).withCentre (c));
-    g.setColour (s.isMouseOverOrDragging() ? stil::ink3 : stil::rim);
-    g.drawEllipse (Rectangle<float> (capR * 2, capR * 2).withCentre (c).reduced (0.75f), 1.5f);
-    const float inR = size * 0.25f;
-    g.setColour (stil::panel);
-    g.fillEllipse (Rectangle<float> (inR * 2, inR * 2).withCentre (c));
-
-    const auto p0 = c.getPointOnCircumference (size * 0.19f, angle);
-    const auto p1 = c.getPointOnCircumference (capR * 0.95f, angle);
-    g.setColour (stil::knobInk);
-    g.drawLine ({ p0, p1 }, jmax (3.0f, size * 0.021f));
-
-    g.setColour (stil::sodium);
-    g.setFont (stil::mono (size * 0.125f));
-    g.drawText (String (roundToInt (s.getValue() * 100.0)), Rectangle<float> (size * 0.3f, size * 0.16f).withCentre (c), Justification::centred, false);
+void FasLnF::drawRotarySlider(Graphics&g,int x,int y,int w,int h,float pos,float a0,float a1,Slider&){
+ auto c=Rectangle<float>((float)x,(float)y,(float)w,(float)h).getCentre();float size=(float)jmin(w,h),r=size*.40f;
+ for(int k=0;k<=24;k++){float a=a0+(a1-a0)*(float)k/24;g.setColour(line);g.drawLine({c.getPointOnCircumference(r+size*.045f,a),c.getPointOnCircumference(r+size*.078f,a)},1);}
+ Path arc;arc.addCentredArc(c.x,c.y,r,r,0,a0,a1,true);g.setColour(Colour(0xffb7b1a3));g.strokePath(arc,PathStrokeType(size*.040f));
+ if(pos>.0001f){Path amount;amount.addCentredArc(c.x,c.y,r,r,0,a0,a0+pos*(a1-a0),true);g.setColour(teal);g.strokePath(amount,PathStrokeType(size*.045f));}
+ float cap=r-size*.042f;Rectangle<float>b(cap*2,cap*2);b=b.withCentre(c);
+ ColourGradient grad(Colour(0xff505454),b.getX(),b.getY(),dark,b.getRight(),b.getBottom(),false);g.setGradientFill(grad);g.fillEllipse(b);
+ g.setColour(line);g.drawEllipse(b,1.4f);
+ float a=a0+pos*(a1-a0);g.setColour(paper);g.drawLine({c.getPointOnCircumference(cap*.52f,a),c.getPointOnCircumference(cap*.87f,a)},jmax(2.f,size*.027f));
 }
-
-// De små reglagen: en turkos stapel och en vit markör.
-void FasLnF::drawLinearSlider (Graphics& g, int x, int y, int w, int h, float pos, float, float, Slider::SliderStyle, Slider&)
-{
-    const auto r = Rectangle<float> ((float) x, (float) y + (float) h * 0.5f - 3.0f, (float) w, 6.0f);
-    g.setColour (stil::cell);
-    g.fillRect (r);
-    g.setColour (stil::cold);
-    g.fillRect (r.withRight (jlimit (r.getX(), r.getRight(), pos)));
-    g.setColour (stil::ink);
-    g.fillRect (Rectangle<float> (jlimit (r.getX(), r.getRight() - 2.0f, pos - 1.0f), r.getCentreY() - 7.0f, 2.0f, 14.0f));
+void FasLnF::drawButtonBackground(Graphics&g,Button& b,const Colour&,bool over,bool down){
+ auto r=b.getLocalBounds().toFloat().reduced(.6f);Colour bg=b.getToggleState()?teal:dark;
+ if(over)bg=bg.brighter(.16f);if(down)bg=bg.darker(.13f);g.setColour(bg);g.fillRoundedRectangle(r,4);
+ g.setColour(line);g.drawRoundedRectangle(r,4,1.2f);
 }
-
-void FasLnF::drawButtonBackground (Graphics& g, Button& b, const Colour&, bool over, bool down)
-{
-    const auto r = b.getLocalBounds().toFloat().reduced (0.5f);
-    const bool bare = (bool) b.getProperties().getWithDefault ("bare", false);
-    if (bare)
-    {
-        if (over || down) { g.setColour (stil::raised); g.fillRect (r); }
-        return;
-    }
-    const bool on = b.getToggleState();
-    g.setColour (down ? stil::raised.brighter (0.06f) : (over ? stil::raised : stil::panel));
-    g.fillRect (r);
-    if (on) { g.setColour (stil::sodium.withAlpha (0.16f)); g.fillRect (r); }
-    g.setColour (on ? stil::sodium : (over ? stil::ink3 : stil::line2));
-    g.drawRect (r, 1.0f);
+void FasLnF::drawButtonText(Graphics&g,TextButton& b,bool,bool){
+ label(g,b.getLocalBounds().reduced(3,0),b.getButtonText(),jlimit(11.f,18.f,(float)b.getHeight()*.49f),paper,true,Justification::centred);
 }
-
-void FasLnF::drawButtonText (Graphics& g, TextButton& b, bool, bool)
-{
-    const bool monoText = (bool) b.getProperties().getWithDefault ("mono", false);
-    g.setFont (monoText ? stil::mono (12.0f) : stil::text (jmin (13.0f, (float) b.getHeight() * 0.42f), true, 0.12f));
-    g.setColour (b.getToggleState() || monoText ? stil::ink : stil::ink2);
-    g.drawFittedText (b.getButtonText(), b.getLocalBounds().reduced (4, 0), Justification::centred, 1, 0.8f);
+String FasvaktPanel::tr(const char* en,const char* sv)const{return String::fromUTF8(sprak::engelska()?en:sv);}
+void FasvaktPanel::set(const char* id,float v){if(auto* p=proc.apvts.getParameter(id)){p->beginChangeGesture();p->setValueNotifyingHost(p->convertTo0to1(v));p->endChangeGesture();}}
+void FasvaktPanel::setup(Slider&s,const char* id,double resetValue){
+ s.setSliderStyle(Slider::RotaryHorizontalVerticalDrag);s.setTextBoxStyle(Slider::NoTextBox,false,0,0);
+ s.setRotaryParameters(MathConstants<float>::pi*1.25f,MathConstants<float>::pi*2.75f,true);
+ s.setDoubleClickReturnValue(true,resetValue);addAndMakeVisible(s);sliders.push_back(std::make_unique<SA>(proc.apvts,id,s));
 }
-
-void FasLnF::drawPopupMenuBackground (Graphics& g, int w, int h)
-{
-    g.fillAll (stil::raised);
-    g.setColour (stil::line2);
-    g.drawRect (0, 0, w, h, 1);
+FasvaktPanel::FasvaktPanel(FasvaktProcessor&p,std::function<void()> change):proc(p){
+ for(auto* b:{&prev,&next,&preset,&lang,&learn,&hold,&reset,&compare,&audition})addAndMakeVisible(*b);
+ for(auto&b:roles)addAndMakeVisible(b);for(auto&b:bands)addAndMakeVisible(b);for(auto&b:polarity)addAndMakeVisible(b);
+ addAndMakeVisible(group);for(int i=1;i<=8;++i)group.addItem(String(i).paddedLeft('0',2),i);
+ groupAttach=std::make_unique<AudioProcessorValueTreeState::ComboBoxAttachment>(proc.apvts,"group",group);
+ group.setTooltip(tr("Match the group on exactly one kick reference in this DAW project.","Samma grupp som exakt en kickreferens i DAW-projektet."));
+ const char* roleEn[]={"KICK REF","BASS ALIGN","SIDECHAIN"};const char* roleSv[]={"KICK REF","BASRIKTA","SIDECHAIN"};
+ for(int i=0;i<3;i++){roles[i].setButtonText(tr(roleEn[i],roleSv[i]));roles[i].onClick=[this,i]{set("role",(float)i);};}
+ roles[0].setTooltip(tr("Reference sends analysis only: audio stays exactly dry.","Referens skickar enbart analys; ljudet är helt orört."));
+ roles[1].setTooltip(tr("Receives matching same-host sample timestamps from KICK REF.","Tar emot matchande tidspositioner från KICK REF."));
+ roles[2].setTooltip(tr("Direct DAW sidechain reference; no pairing needed.","Direkt sidechain från DAW; ingen parning krävs."));
+ const char* en[]={"SUB","BASS","WIDE"};const char* sv[]={"SUB","BAS","BRED"};
+ const char* pe[]={"AUTO Ø","NORM","FLIP"};const char* ps[]={"AUTO Ø","NORM","VÄND"};
+ for(int i=0;i<3;i++){bands[i].setButtonText(tr(en[i],sv[i]));bands[i].onClick=[this,i]{set("omrade",(float)i);};polarity[i].setButtonText(tr(pe[i],ps[i]));polarity[i].onClick=[this,i]{set("pol",(float)i);};}
+ setup(align,"las",.6);align.setTooltip(tr("Low-band correction depth. Zero is exact dry.","Korrigeringsdjup för botten. Noll är exakt torrt."));
+ const char* ids[]={"monohz","maxms","extra","troghet","ut"};double defaults[]={0,12,0,1.5,0};
+ for(int i=0;i<5;i++)setup(fine[i],ids[i],defaults[i]);
+ fine[0].setTooltip(tr("Optional mono low band, independent of automatic alignment. At 0 Hz it is off.","Valfri monobas, oberoende av automatisk fas. Av vid 0 Hz."));
+ fine[1].setTooltip(tr("Total positive low-band delay limit in ms, includes offset.","Total positiv lågbandstid i ms, inklusive offset."));
+ fine[2].setTooltip(tr("Manual positive low-band delay; bounded by MAX SHIFT.","Manuell positiv lågbandstid, begränsad av MAX."));
+ fine[3].setTooltip(tr("Analysis averaging time; uncertain measurements do not trigger correction.","Analysens medelvärdestid; osäkra mätningar rättas inte."));
+ fine[4].setTooltip(tr("Output trim, skipped in exact dry compare.","Utnivå, förbikopplad i exakt torr jämförelse."));
+ prev.setButtonText("<");next.setButtonText(">");prev.onClick=[this]{step(-1);};next.onClick=[this]{step(1);};preset.onClick=[this]{presets();};
+ lang.setButtonText("EN / SV");lang.onClick=std::move(change);
+ learn.setButtonText(tr("LEARN","LÄR"));learn.onClick=[this]{set("frys",0);proc.nolla();};
+ hold.setButtonText(tr("HOLD","FRYS"));hold.setClickingTogglesState(true);buttons.push_back(std::make_unique<BA>(proc.apvts,"frys",hold));
+ reset.setButtonText(tr("RESET","NOLLA"));reset.onClick=[this]{proc.nolla();};
+ compare.setButtonText("A / B");compare.setClickingTogglesState(true);buttons.push_back(std::make_unique<BA>(proc.apvts,"compare",compare));
+ compare.setTooltip(tr("A = exact dry. B = corrected signal. Does not erase learned settings.","A = exakt torrsignal. B = rättad signal. Behåller inlärning."));
+ audition.setButtonText(tr("AUDITION LOW BAND","LYSSNA BOTTEN"));audition.setClickingTogglesState(true);buttons.push_back(std::make_unique<BA>(proc.apvts,"hor",audition));
+ audition.setTooltip(tr("Listen only to the corrected channel low band, never mixed kick reference.","Lyssna enbart på den rättade kanalens botten, aldrig referenskicken."));
+ setSize(W,H);update();startTimerHz(24);
 }
-
-void FasLnF::drawTooltip (Graphics& g, const String& t, int w, int h)
-{
-    g.fillAll (stil::raised);
-    g.setColour (stil::line2);
-    g.drawRect (0, 0, w, h, 1);
-    g.setColour (stil::ink);
-    g.setFont (stil::text (12.5f, false, 0.0f));
-    g.drawFittedText (t, Rectangle<int> (w, h).reduced (8, 5), Justification::centredLeft, 6);
+String FasvaktPanel::presetName(int i)const{
+ const char* names[]={"WARDEN","POLARITY FIRST","MONO CHECK","SUB WATCH","ROLLING BASS","RUMBLE","ACID LINE","LONG SUB","FAST LISTEN","SLOW LISTEN","WIDE LOW BAND","FIRM ALIGN"};
+ return sprak::engelska()?String(names[jlimit(0,fas::kNumPresets-1,i)]):proc.getProgramName(i);
 }
-
-//==============================================================================
-FasvaktPanel::FasvaktPanel (FasvaktProcessor& p, std::function<void()> bytSprak) : proc (p)
-{
-    knob.setSliderStyle (Slider::RotaryHorizontalVerticalDrag);
-    knob.setTextBoxStyle (Slider::NoTextBox, false, 0, 0);
-    knob.setRotaryParameters (MathConstants<float>::pi * 1.25f, MathConstants<float>::pi * 2.75f, true);
-    knob.setTooltip (U ("Hur långt vakten får gå. Först mono och vändning, sedan får basen flyttas allt längre. På 0 rörs inget."));
-    addAndMakeVisible (knob);
-    knobAtt = std::make_unique<AudioProcessorValueTreeState::SliderAttachment> (proc.apvts, "las", knob);
-    knob.setDoubleClickReturnValue (true, 0.6);
-
-    ut.setSliderStyle (Slider::LinearHorizontal);
-    ut.setTextBoxStyle (Slider::NoTextBox, false, 0, 0);
-    addAndMakeVisible (ut);
-    ut.setTooltip (U ("Nivå ut."));
-    utAtt  = std::make_unique<AudioProcessorValueTreeState::SliderAttachment> (proc.apvts, "ut", ut);
-    ut.setDoubleClickReturnValue (true, 0.0);
-
-    // de små rattarna: gränserna för vad vakten får göra
-    mini::setup (minis[0], *this, proc.apvts, "monohz", "MONO", U ("Botten under den här frekvensen läggs i mitten. Längst ner är mono av."),
-                 [] (double v) { return v < 20.0 ? sprak::tr ("AV") : String (roundToInt (v)) + " Hz"; });
-    mini::setup (minis[1], *this, proc.apvts, "maxms", "MAX", U ("Så långt basen högst får flyttas när den stora ratten står i topp. 0 ger bara vändning."),
-                 [] (double v) { return String (v, 1) + " ms"; });
-    mini::setup (minis[2], *this, proc.apvts, "troghet", U ("TRÖG"), U ("Hur länge vakten lyssnar innan den bestämmer sig. Kort följer snabbt, lång står stadigt."),
-                 [] (double v) { return String (v, 1) + " s"; });
-    mini::setup (minis[3], *this, proc.apvts, "extra", "EXTRA", U ("Din egen finjustering ovanpå vaktens flytt. Vrid tills botten sitter."),
-                 [] (double v) { return "+" + String (v, 2) + " ms"; });
-
-    polKnapp.setTooltip (U ("AUTO: vakten väljer polaritet. NORMAL eller VÄND låser den."));
-    polKnapp.onClick = [this] { setPol ((jlimit (0, 2, roundToInt (proc.apvts.getRawParameterValue ("pol")->load())) + 1) % 3); };
-    addAndMakeVisible (polKnapp);
-    hor.setButtonText (U ("HÖR BOTTEN"));
-    hor.setClickingTogglesState (true);
-    hor.setTooltip (U ("Lyssna bara på det vaktade området, kick och rättad bas tillsammans. Slå av när du är klar."));
-    addAndMakeVisible (hor);
-    horAtt = std::make_unique<AudioProcessorValueTreeState::ButtonAttachment> (proc.apvts, "hor", hor);
-
-    const char* namnen[3] = { "SUB", "BAS", "BRED" };
-    const char* tipsen[3] = { "Vaktar det allra lägsta, under 90 Hz.", "Vaktar botten under 160 Hz. Passar de flesta basar.", "Vaktar upp till 300 Hz, för basar med mycket kropp." };
-    for (int i = 0; i < 3; ++i)
-    {
-        lage[i].setButtonText (U (namnen[i]));
-        lage[i].setTooltip (U (tipsen[i]));
-        lage[i].onClick = [this, i] { setChoice (i); };
-        addAndMakeVisible (lage[i]);
-    }
-
-    frys.setButtonText (U ("FRYS"));
-    frys.setClickingTogglesState (true);
-    frys.setTooltip (U ("Låser rättningen som den är nu. Slå på när det låter rätt, så rör den sig inte under låten."));
-    addAndMakeVisible (frys);
-    frysAtt = std::make_unique<AudioProcessorValueTreeState::ButtonAttachment> (proc.apvts, "frys", frys);
-
-    nolla.setButtonText (U ("NOLLA"));
-    nolla.setTooltip (U ("Glömmer det vakten har mätt och börjar lyssna om."));
-    nolla.onClick = [this] { proc.nolla(); };
-    addAndMakeVisible (nolla);
-
-    prev.setButtonText ("<");
-    next.setButtonText (">");
-    prev.setTooltip (U ("Föregående preset"));
-    next.setTooltip (U ("Nästa preset"));
-    namn.setTooltip (U ("Välj preset"));
-    for (auto* b : { &prev, &next, &namn }) { b->getProperties().set ("bare", true); addAndMakeVisible (*b); }
-    namn.getProperties().set ("mono", true);
-    auto step = [this] (int dir)
-    {
-        int i = proc.getCurrentProgram();
-        for (int k = 0; k < fas::kNumPresets; ++k)
-        {
-            i = (i + dir + fas::kNumPresets) % fas::kNumPresets;
-            if (FasvaktProcessor::presetAllowed (i)) { proc.setCurrentProgram (i); return; }
-        }
-    };
-    prev.onClick = [step] { step (-1); };
-    next.onClick = [step] { step (+1); };
-    namn.onClick = [this] { visaPresetMeny(); };
-
-    sprakKnapp.accent = stil::sodium;
-    sprakKnapp.dim = stil::ink3;
-    sprakKnapp.kant = stil::line2;
-    sprakKnapp.onClick = std::move (bytSprak);
-    addAndMakeVisible (sprakKnapp);
-
-    setSize (W, H);
-    timerCallback();
-    startTimerHz (30);
+void FasvaktPanel::step(int direction){
+ int mode=roundToInt(proc.apvts.getRawParameterValue("omrade")->load());int cur=proc.getCurrentProgram();
+ for(int i=1;i<=fas::kNumPresets;++i){int at=(cur+direction*i+fas::kNumPresets*2)%fas::kNumPresets;if(fas::kPresets[at].mode==mode&&FasvaktProcessor::presetAllowed(at)){proc.setCurrentProgram(at);break;}}
 }
-
-FasvaktPanel::~FasvaktPanel() { stopTimer(); }
-
-void FasvaktPanel::setChoice (int mode)
-{
-    if (auto* p = proc.apvts.getParameter ("omrade"))
-    {
-        p->beginChangeGesture();
-        p->setValueNotifyingHost (p->convertTo0to1 ((float) mode));
-        p->endChangeGesture();
-    }
+void FasvaktPanel::presets(){
+ PopupMenu all;
+ for(int mode=0;mode<3;++mode){PopupMenu sub;for(int i=0;i<fas::kNumPresets;++i)if(fas::kPresets[i].mode==mode)sub.addItem(i+1,presetName(i),FasvaktProcessor::presetAllowed(i),i==proc.getCurrentProgram());all.addSubMenu(mode==0?"SUB":mode==1?tr("BASS","BAS"):tr("WIDE","BRED"),sub);}
+ Component::SafePointer<FasvaktPanel> self(this);all.showMenuAsync(PopupMenu::Options().withTargetComponent(&preset),[self](int id){if(self&&id>0)self->proc.setCurrentProgram(id-1);});
 }
-
-void FasvaktPanel::setPol (int index)
-{
-    if (auto* p = proc.apvts.getParameter ("pol"))
-    {
-        p->beginChangeGesture();
-        p->setValueNotifyingHost (p->convertTo0to1 ((float) index));
-        p->endChangeGesture();
-    }
+void FasvaktPanel::timerCallback(){update();repaint();}
+void FasvaktPanel::update(){
+ const int role=roundToInt(proc.apvts.getRawParameterValue("role")->load()),band=roundToInt(proc.apvts.getRawParameterValue("omrade")->load()),pol=roundToInt(proc.apvts.getRawParameterValue("pol")->load());
+ for(int i=0;i<3;++i){roles[i].setToggleState(role==i,dontSendNotification);bands[i].setToggleState(band==i,dontSendNotification);polarity[i].setToggleState(pol==i,dontSendNotification);}
+ learn.setToggleState(!hold.getToggleState(),dontSendNotification);
+ int p=proc.getCurrentProgram();preset.setButtonText(String(band==0?"SUB":band==1?tr("BASS","BAS"):tr("WIDE","BRED"))+" / "+presetName(p));
+ const bool correcting=role!=fas::KickRef;
+ for(auto&b:bands)b.setEnabled(correcting);for(auto&b:polarity)b.setEnabled(correcting);
+ align.setEnabled(correcting);for(auto&s:fine)s.setEnabled(correcting);
+ for(auto*b:{&learn,&hold,&reset,&compare,&audition})b->setEnabled(correcting);
+ group.setEnabled(role!=fas::Sidechain);
 }
-
-void FasvaktPanel::visaPresetMeny()
-{
-    PopupMenu m;
-    const int cur = proc.getCurrentProgram();
-    for (int i = 0; i < fas::kNumPresets; ++i)
-        m.addItem (i + 1, String (i + 1).paddedLeft ('0', 2) + "  " + String::fromUTF8 (fas::kPresets[i].name), FasvaktProcessor::presetAllowed (i), i == cur);
-    if (FasvaktProcessor::isDemo)
-    {
-        m.addSeparator();
-        m.addItem (9999, U ("KÖP FULLVERSIONEN (alla 12 lägen) ..."));
-    }
-    Component::SafePointer<FasvaktPanel> self (this);
-    m.showMenuAsync (PopupMenu::Options().withTargetComponent (&namn), [self] (int id)
-    {
-        if (id == 9999) { juce::URL (licens::kKopUrl).launchInDefaultBrowser(); return; }
-        if (self != nullptr && id > 0) self->proc.setCurrentProgram (id - 1);
-    });
+void FasvaktPanel::resized(){
+ prev.setBounds(588,18,44,40);preset.setBounds(639,18,215,40);next.setBounds(860,18,43,40);lang.setBounds(909,18,75,40);
+ for(int i=0;i<3;++i)roles[i].setBounds(76+i*138,87,130,38);
+ group.setBounds(556,87,75,38);
+ align.setBounds(73,219,178,178);
+ learn.setBounds(24,422,132,34);hold.setBounds(166,422,132,34);
+ reset.setBounds(24,464,132,34);compare.setBounds(166,464,132,34);
+ for(int i=0;i<3;++i){bands[i].setBounds(408+i*80,460,74,40);polarity[i].setBounds(652+i*105,460,100,40);}
+ for(int i=0;i<5;++i)fine[i].setBounds(22+i*142,578,109,109);
+ audition.setBounds(754,700,221,35);
 }
-
-void FasvaktPanel::timerCallback()
-{
-    // vinsten rör sig mjukt, så att siffran går att läsa
-    lGain += (proc.meters.gainDb.load() - lGain) * 0.2f;
-
-    const int mode = jlimit (0, 2, roundToInt (proc.apvts.getRawParameterValue ("omrade")->load()));
-    for (int i = 0; i < 3; ++i) lage[i].setToggleState (i == mode, dontSendNotification);
-
-    const int pol = jlimit (0, 2, roundToInt (proc.apvts.getRawParameterValue ("pol")->load()));
-    if (pol != seenPol)
-    {
-        seenPol = pol;
-        const char* t[3] = { "POL: AUTO", "POL: NORMAL", "POL: VÄND" };
-        polKnapp.setButtonText (U (t[pol]));
-        polKnapp.setToggleState (pol != 0, dontSendNotification);
-    }
-
-    const int pr = proc.getCurrentProgram();
-    if (pr != shownPreset)
-    {
-        shownPreset = pr;
-        namn.setButtonText (String (pr + 1).paddedLeft ('0', 2) + " " + proc.getProgramName (pr));
-    }
-    repaint();
+void FasvaktPanel::paint(Graphics&g){
+ g.fillAll(dark);box(g,{8,8,984,62},paper);box(g,{8,78,984,56},panel);box(g,{8,143,308,366},panel);box(g,{325,143,667,366},panel);box(g,{8,518,984,232},panel);
+ label(g,{25,13,255,52},"FASVAKT",38,teal,true);label(g,{279,16,285,45},"MASKINHALLEN  ·  1.4.0",20,ink,true);
+ label(g,{20,89,55,33},tr("ROLE","ROLL"),15);label(g,{496,89,60,33},tr("GROUP","GRUPP"),15);
+ const int role=roundToInt(proc.apvts.getRawParameterValue("role")->load()),state=proc.pairState.load();
+ String link;Colour lc=teal;
+ switch(state){
+ case fas::PairLink::Linked:link=role==fas::KickRef?tr("REF ACTIVE","REF AKTIV"):role==fas::Sidechain?tr("SC CONNECTED","SC ANSLUTEN"):tr("PAIR LINKED","PAR LÄNKAT");break;
+ case fas::PairLink::Collision:link=tr("GROUP BUSY","GRUPP UPPT.");lc=Colour(0xffa55e27);break;
+ case fas::PairLink::NoTimeline:link=tr("NO CLOCK","INGEN KLOCKA");lc=Colour(0xffa55e27);break;
+ case fas::PairLink::Unavailable:link=tr("LINK UNAVAILABLE","LÄNK SAKNAS");lc=Colour(0xffa55e27);break;
+ default:link=tr("WAITING","VÄNTAR");lc=Colour(0xff847e72);break;
+ }
+ g.setColour(lc);g.fillEllipse(647,100,10,10);label(g,{663,90,170,32},link,15,lc);
+ auto&m=proc.meters;float conf=m.confidence.load();bool active=m.kick.load();
+ String confText=role==fas::KickRef?tr("DRY REF","TORR REF"):!active?tr("NO SIGNAL","INGEN SIGNAL"):conf>=.62f?tr("HIGH CONF.","HÖG KONF."):tr("LOW CONF.","LÅG KONF.");
+ label(g,{836,90,145,32},confText,14,active&&conf>=.62f?teal:ink,true,Justification::centredRight);
+ label(g,{22,151,284,32},tr("01   CORRECTION","01   KORRIGERING"),21);g.setColour(line);g.drawHorizontalLine(185,22.f,303.f);
+ label(g,{37,192,250,27},tr("ALIGN","RIKTA"),17,ink,true,Justification::centred);
+ label(g,{26,395,268,22},String(roundToInt(align.getValue()*100))+" %",20,ink,true,Justification::centred);
+ label(g,{340,151,639,32},tr("02   PHASE / SC ANALYSIS","02   FAS / SC ANALYS"),21);
+ g.setColour(line);g.drawHorizontalLine(185,340.f,976.f);
+ auto chart=Rectangle<int>(339,195,640,205);box(g,chart,dark);
+ label(g,{354,201,530,31},role==fas::KickRef?tr("REFERENCE / EXACT DRY","REFERENS / EXAKT TORR"):role==fas::BassAlign?tr("PAIR / KICK + BASS","PAR / KICK + BAS"):tr("SIDECHAIN / KICK + BASS","SIDECHAIN / KICK + BAS"),17,paper);
+ label(g,{354,233,128,24},tr("— BEFORE","— FÖRE"),14,Colour(0xffa1a8a4));label(g,{486,233,136,24},tr("— AFTER","— EFTER"),14,bright);label(g,{790,233,175,24},tr("MEASURED LOW SUM","UPPMÄTT LÅG SUMMA"),12,paper,true,Justification::centredRight);
+ auto grid=Rectangle<float>(354,266,609,121);
+ g.setColour(Colour(0xff444948));for(int i=0;i<=12;++i)g.drawVerticalLine(roundToInt(grid.getX()+grid.getWidth()*i/12),grid.getY(),grid.getBottom());
+ for(int i=0;i<=4;++i)g.drawHorizontalLine(roundToInt(grid.getY()+grid.getHeight()*i/4),grid.getX(),grid.getRight());
+ unsigned write=m.write.load(std::memory_order_acquire);unsigned count=std::min(write,(unsigned)fas::Meters::points);
+ if(count>2&&active&&role!=fas::KickRef){
+     std::array<float,fas::Meters::points> b{},a{};float maxv=.25f;
+     for(unsigned i=0;i<count;++i){unsigned at=(write-count+i)%fas::Meters::points;b[i]=m.before[at].load(std::memory_order_relaxed);a[i]=m.after[at].load(std::memory_order_relaxed);maxv=std::max({maxv,std::abs(b[i]),std::abs(a[i])});}
+     for(int k=0;k<2;k++){auto&v=k? a:b;Path path;for(unsigned i=0;i<count;++i){float x=grid.getX()+grid.getWidth()*i/(count-1),y=grid.getCentreY()-v[i]/maxv*grid.getHeight()*.46f;if(!i)path.startNewSubPath(x,y);else path.lineTo(x,y);}g.setColour(k?bright:Colour(0xff9ca49f));g.strokePath(path,PathStrokeType(1.7f));}
+ }else label(g,grid.toNearestInt(),role==fas::KickRef?tr("REFERENCE ONLY • NO AUDIO CHANGES","ENDAST REFERENS • ORÖRT LJUD"):tr("AWAITING MATCHED REFERENCE AUDIO","VÄNTAR PÅ MATCHAD REFERENSSIGNAL"),15,paper,true,Justification::centred);
+ label(g,{340,409,158,29},tr("REF","REF")+String("  ")+(active?tr("ACTIVE","AKTIV"):tr("WAIT","VÄNTA")),15,active?teal:ink);
+ label(g,{502,409,163,29},"CORR "+String(m.corr.load(),2),15);
+ label(g,{667,409,154,29},tr("SHIFT","FLYTT")+String(" ")+String(m.delayMs.load(),1)+" ms",15);
+ label(g,{825,409,153,29},"Δ "+String(m.gainDb.load(),1)+" dB",16,teal,true,Justification::centredRight);
+ label(g,{341,462,64,35},tr("BAND","BAND"),14);
+ label(g,{23,525,934,34},tr("03   FINE CONTROL","03   FINJUSTERING"),21);g.setColour(line);g.drawHorizontalLine(561,22.f,977.f);
+ String names[]={tr("MONO","MONO"),tr("MAX SHIFT","MAX FLYTT"),tr("OFFSET","OFFSET"),tr("RESPONSE","SVARSTID"),tr("OUTPUT","UT")};
+ for(int i=0;i<5;++i){label(g,{13+i*142,565,130,22},names[i],16,ink,true,Justification::centred);String val=i==0?(fine[i].getValue()<20?tr("OFF","AV"):String(roundToInt(fine[i].getValue()))+" Hz"):i==1||i==2?String(fine[i].getValue(),1)+" ms":i==3?String(fine[i].getValue(),2)+" s":String(fine[i].getValue(),1)+" dB";label(g,{13+i*142,687,130,38},val,16,ink,true,Justification::centred);}
+ auto dbText=[](float v){return v<-85?String("— dB"):String(v,1)+" dB";};
+ label(g,{755,575,133,26},tr("BEFORE","FÖRE"),14);label(g,{882,575,93,26},dbText(m.beforeDb.load()),14,ink,true,Justification::centredRight);meter(g,{755,601,220,19},m.beforeDb.load(),Colour(0xffaaa99a));
+ label(g,{755,633,133,26},tr("AFTER","EFTER"),14);label(g,{882,633,93,26},dbText(m.afterDb.load()),14,ink,true,Justification::centredRight);meter(g,{755,659,220,19},m.afterDb.load(),bright);
 }
-
-void FasvaktPanel::resized()
-{
-    auto r = getLocalBounds();
-    auto head = r.removeFromTop (58);
-    sprakKnapp.setBounds (head.getRight() - 14 - 46, head.getCentreY() - 10, 46, 20);
-
-    auto foot = r.removeFromBottom (44);
-    prev.setBounds (foot.removeFromLeft (44));
-    next.setBounds (foot.removeFromRight (44));
-    namn.setBounds (foot);
-
-    skopArea = r.removeFromTop (40).reduced (14, 0).withTrimmedTop (6);
-    knobArea = r.removeFromTop (178);
-    knob.setBounds (knobArea.withSizeKeepingCentre (172, 172));
-    readArea = r.removeFromTop (26).reduced (14, 0);
-    lampArea = r.removeFromTop (26);
-
-    miniArea = r.removeFromTop (58).reduced (10, 0);
-    mini::layoutRow (minis, 4, miniArea);
-    r.removeFromTop (6);
-
-    auto modes = r.removeFromTop (40).reduced (14, 0);
-    const int bw = (modes.getWidth() - 12) / 3;
-    for (int i = 0; i < 3; ++i) { lage[i].setBounds (modes.removeFromLeft (bw)); modes.removeFromLeft (6); }
-
-    r.removeFromTop (10);
-    utRow  = r.removeFromTop (24).reduced (14, 0);
-    ut.setBounds (utRow.withTrimmedLeft (40).withTrimmedRight (52));
-
-    r.removeFromTop (8);
-    auto row = r.removeFromTop (34).reduced (14, 0);
-    frys.setBounds (row.removeFromLeft ((row.getWidth() - 6) / 2));
-    row.removeFromLeft (6);
-    nolla.setBounds (row);
-
-    r.removeFromTop (6);
-    row = r.removeFromTop (34).reduced (14, 0);
-    polKnapp.setBounds (row.removeFromLeft ((row.getWidth() - 6) / 2));
-    row.removeFromLeft (6);
-    hor.setBounds (row);
+FasvaktEditor::FasvaktEditor(FasvaktProcessor&p):AudioProcessorEditor(&p),proc(p){
+ setLookAndFeel(&lnf);tips.setLookAndFeel(&lnf);sprak::laddaOm();
+ if(!FasvaktProcessor::isDemo)addChildComponent(licensRuta);rebuild();setResizable(true,true);setResizeLimits(780,591,1500,1137);
+ if(auto*c=getConstrainer())c->setFixedAspectRatio((double)W/H);setSize(960,728);
 }
-
-void FasvaktPanel::paint (Graphics& g)
-{
-    g.fillAll (stil::ground);
-
-    // huvudet
-    g.setColour (stil::ink);
-    g.setFont (stil::text (27.0f, true, 0.2f));
-    g.drawText ("FASVAKT", 14, 10, 200, 28, Justification::centredLeft, false);
-    g.setColour (stil::ink3);
-    g.setFont (stil::text (10.5f, false, 0.18f));
-    g.drawText (String::fromUTF8 ("MASKINHALLEN \xc2\xb7 ONE KNOB"), 14, 38, 200, 12, Justification::centredLeft, false);
-    g.setColour (stil::line);
-    g.fillRect (0, 57, W, 1);
-    g.fillRect (0, H - 45, W, 1);
-
-    // avläsningen: hur mycket botten som vunnits där kick och bas möts, och hur långt basen är flyttad
-    const bool sc = proc.sidechainOn.load(), kick = proc.meters.kick.load();
-    const bool active = knob.getValue() > 0.02;
-    g.setColour (stil::panel);
-    g.fillRect (readArea);
-    g.setColour (stil::line2);
-    g.drawRect (readArea, 1);
-    if (! sc || ! kick)
-    {
-        // utan kick har vakten inget att jämföra med: säg det tydligt
-        g.setColour (stil::sodium);
-        g.setFont (stil::text (11.5f, true, 0.1f));
-        g.drawText (U (! sc ? "KOPPLA KICKEN TILL SIDECHAIN" : "VÄNTAR PÅ KICKEN"), readArea, Justification::centred, false);
-    }
-    else
-    {
-        const float delayMs = proc.meters.delayMs.load();
-        g.setFont (stil::text (11.0f, true, 0.1f));
-        g.setColour (stil::ink3);
-        g.drawText (U ("BOTTEN"), readArea.withTrimmedLeft (8).withWidth (52), Justification::centredLeft, false);
-        g.drawText (U ("FLYTT"), readArea.withTrimmedLeft (150).withWidth (40), Justification::centredLeft, false);
-        g.setFont (stil::mono (13.0f));
-        g.setColour (lGain > 0.3f ? stil::cold : stil::ink2);
-        g.drawText ((lGain > 0.05f ? "+" : "") + String (lGain, 1) + " dB", readArea.withTrimmedLeft (60).withWidth (80), Justification::centredLeft, false);
-        g.setColour (stil::ink2);
-        g.drawText (String (delayMs, 1) + " ms", readArea.withTrimmedLeft (190).withTrimmedRight (8), Justification::centredRight, false);
-    }
-
-    // lamporna: vad vakten gör just nu
-    struct Lampa { const char* namn; float styrka; };
-    const Lampa lampor[3] = { { "VÄNDER", active && proc.meters.flipped.load() ? 1.0f : 0.0f },
-                              { "FLYTTAR", active && proc.meters.delayMs.load() > 0.05f ? 1.0f : 0.0f },
-                              { "MONO", active ? proc.meters.mono.load() : 0.0f } };
-    const int lw = (W - 28) / 3;
-    for (int i = 0; i < 3; ++i)
-    {
-        const auto cellR = Rectangle<int> (14 + i * lw, lampArea.getY(), lw, lampArea.getHeight());
-        const bool on = lampor[i].styrka > 0.12f;
-        const auto text = U (lampor[i].namn);
-        g.setFont (stil::text (12.0f, true, 0.12f));
-        const int tw = (int) GlyphArrangement::getStringWidth (g.getCurrentFont(), text);
-        const int x0 = cellR.getCentreX() - (tw + 14) / 2;
-        const auto dot = Rectangle<float> ((float) x0, (float) cellR.getCentreY() - 4.0f, 8.0f, 8.0f);
-        if (on) { g.setColour (stil::sodium.withAlpha (0.35f + 0.65f * lampor[i].styrka)); g.fillRect (dot); }
-        else    { g.setColour (stil::ink3); g.drawRect (dot, 1.0f); }
-        g.setColour (on ? stil::ink : stil::ink3);
-        g.drawText (text, x0 + 14, cellR.getY(), tw + 4, cellR.getHeight(), Justification::centredLeft, false);
-    }
-
-    mini::paintLabels (g, minis, 4);
-    skop::paint (g, skopArea, proc.skop, true);
-
-    // de små reglagen: namn till vänster, värde till höger
-    auto rad = [&g] (Rectangle<int> r, const String& namnText, const String& varde)
-    {
-        g.setColour (stil::ink3);
-        g.setFont (stil::text (11.5f, true, 0.12f));
-        g.drawText (namnText, r.withWidth (38), Justification::centredLeft, false);
-        g.setColour (stil::ink2);
-        g.setFont (stil::mono (11.0f));
-        g.drawText (varde, r.withTrimmedLeft (r.getWidth() - 50), Justification::centredRight, false);
-    };
-    const double db = ut.getValue();
-    rad (utRow, U ("UT"), (db > 0.05 ? "+" : "") + String (db, 1) + " dB");
+FasvaktEditor::~FasvaktEditor(){panel.reset();tips.setLookAndFeel(nullptr);setLookAndFeel(nullptr);}
+void FasvaktEditor::rebuild(){
+ panel.reset();Component::SafePointer<FasvaktEditor> self(this);
+ panel=std::make_unique<FasvaktPanel>(proc,[self]{sprak::sattEngelska(!sprak::engelska());MessageManager::callAsync([self]{if(self)self->rebuild();});});
+ addAndMakeVisible(*panel);licensRuta.texter();licensRuta.toFront(false);resized();
 }
-
-// Turkos båge innanför rattens ring: hur mycket botten som vunnits (fullt utslag vid 12 dB).
-void FasvaktPanel::paintOverChildren (Graphics& g)
-{
-    const float gr = jlimit (0.0f, 1.0f, lGain / 12.0f);
-    if (gr < 0.02f) return;
-    const auto b = knob.getBounds().toFloat();
-    const auto c = b.getCentre();
-    const float r = jmin (b.getWidth(), b.getHeight()) * 0.5f - 18.0f;
-    const float a0 = MathConstants<float>::pi * 1.25f, a1 = MathConstants<float>::pi * 2.75f;
-    Path arc;
-    arc.addCentredArc (c.x, c.y, r, r, 0.0f, a0, a0 + gr * (a1 - a0), true);
-    g.setColour (stil::cold);
-    g.strokePath (arc, PathStrokeType (3.0f));
-}
-
-//==============================================================================
-FasvaktEditor::FasvaktEditor (FasvaktProcessor& p) : AudioProcessorEditor (&p), proc (p)
-{
-    setLookAndFeel (&lnf);
-    tips.setLookAndFeel (&lnf);
-    sprak::laddaOm();
-    if (! FasvaktProcessor::isDemo) addChildComponent (licensRuta);
-    byggPanel();
-    setResizable (true, true);
-    setResizeLimits (W, H, W * 2, H * 2);
-    if (auto* c = getConstrainer()) c->setFixedAspectRatio ((double) W / (double) H);
-    setSize (W, H);
-}
-
-FasvaktEditor::~FasvaktEditor()
-{
-    panel.reset();
-    tips.setLookAndFeel (nullptr);
-    setLookAndFeel (nullptr);
-}
-
-void FasvaktEditor::byggPanel()
-{
-    panel.reset();
-    Component::SafePointer<FasvaktEditor> self (this);
-    panel = std::make_unique<FasvaktPanel> (proc, [self]
-    {
-        sprak::sattEngelska (! sprak::engelska());
-        MessageManager::callAsync ([self] { if (self != nullptr) self->byggPanel(); });
-    });
-    addAndMakeVisible (*panel);
-    licensRuta.texter();
-    licensRuta.toFront (false);
-    resized();
-}
-
-void FasvaktEditor::resized()
-{
-    if (panel == nullptr) return;
-    // panelen ritas alltid som 300 x 540 och skalas upp när fönstret dras större
-    panel->setTransform (AffineTransform::scale ((float) getWidth() / (float) W));
-    panel->setBounds (0, 0, W, H);
-    licensRuta.setBounds (getLocalBounds());
-    licensRuta.toFront (false);
-}
+void FasvaktEditor::resized(){if(!panel)return;panel->setTransform(AffineTransform::scale((float)getWidth()/W));panel->setBounds(0,0,W,H);licensRuta.setBounds(getLocalBounds());licensRuta.toFront(false);}
