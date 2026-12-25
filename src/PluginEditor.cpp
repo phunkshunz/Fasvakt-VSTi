@@ -2,9 +2,9 @@
 using namespace juce;
 namespace {constexpr int W=1000,H=758;
 const Colour dark{0xff282b2a}, teal{0xff2f7288}, bright{0xff71bbc8}, paper{0xffeee9dc}, panel{0xffe6e1d4}, line{0xff9d9787}, ink{0xff262a28};
-void box(Graphics& g,Rectangle<int> r,Colour c){g.setColour(c);g.fillRoundedRectangle(r.toFloat(),5);g.setColour(line);g.drawRoundedRectangle(r.toFloat().reduced(.6f),5,1.2f);}
-void label(Graphics&g,Rectangle<int> r,const String& v,float size=16,Colour c=ink,bool bold=true,Justification j=Justification::centredLeft){g.setColour(c);g.setFont(stil::text(size,bold,.02f));g.drawFittedText(v,r,j,1,.75f);}
-void meter(Graphics&g,Rectangle<int> r,float db,Colour c){g.setColour(dark);g.fillRoundedRectangle(r.toFloat(),2);float f=jlimit(0.f,1.f,(db+60.f)/66.f);for(int i=0;i<24;i++){int x=r.getX()+3+i*(r.getWidth()-6)/24;int x2=r.getX()+3+(i+1)*(r.getWidth()-6)/24;g.setColour((i/24.f<f)?c:Colour(0xff3d4140));g.fillRect(x,r.getY()+3,jmax(1,x2-x-1),r.getHeight()-6);}}
+void box(Graphics& g,juce::Rectangle<int> r,Colour c){g.setColour(c);g.fillRoundedRectangle(r.toFloat(),5);g.setColour(line);g.drawRoundedRectangle(r.toFloat().reduced(.6f),5,1.2f);}
+void label(Graphics&g,juce::Rectangle<int> r,const String& v,float size=16,Colour c=ink,bool bold=true,Justification j=Justification::centredLeft){g.setColour(c);g.setFont(stil::text(size,bold,.02f));g.drawFittedText(v,r,j,1,.75f);}
+void meter(Graphics&g,juce::Rectangle<int> r,float db,Colour c){g.setColour(dark);g.fillRoundedRectangle(r.toFloat(),2);float f=jlimit(0.f,1.f,(db+60.f)/66.f);for(int i=0;i<24;i++){int x=r.getX()+3+i*(r.getWidth()-6)/24;int x2=r.getX()+3+(i+1)*(r.getWidth()-6)/24;g.setColour((i/24.f<f)?c:Colour(0xff3d4140));g.fillRect(x,r.getY()+3,jmax(1,x2-x-1),r.getHeight()-6);}}
 }
 FasLnF::FasLnF(){
  setColour(ComboBox::backgroundColourId,dark);setColour(ComboBox::textColourId,paper);
@@ -14,11 +14,11 @@ FasLnF::FasLnF(){
  setColour(TooltipWindow::backgroundColourId,paper);setColour(TooltipWindow::textColourId,ink);
 }
 void FasLnF::drawRotarySlider(Graphics&g,int x,int y,int w,int h,float pos,float a0,float a1,Slider&){
- auto c=Rectangle<float>((float)x,(float)y,(float)w,(float)h).getCentre();float size=(float)jmin(w,h),r=size*.40f;
+ auto c=juce::Rectangle<float>((float)x,(float)y,(float)w,(float)h).getCentre();float size=(float)jmin(w,h),r=size*.40f;
  for(int k=0;k<=24;k++){float a=a0+(a1-a0)*(float)k/24;g.setColour(line);g.drawLine({c.getPointOnCircumference(r+size*.045f,a),c.getPointOnCircumference(r+size*.078f,a)},1);}
  Path arc;arc.addCentredArc(c.x,c.y,r,r,0,a0,a1,true);g.setColour(Colour(0xffb7b1a3));g.strokePath(arc,PathStrokeType(size*.040f));
  if(pos>.0001f){Path amount;amount.addCentredArc(c.x,c.y,r,r,0,a0,a0+pos*(a1-a0),true);g.setColour(teal);g.strokePath(amount,PathStrokeType(size*.045f));}
- float cap=r-size*.042f;Rectangle<float>b(cap*2,cap*2);b=b.withCentre(c);
+ float cap=r-size*.042f;juce::Rectangle<float>b(cap*2,cap*2);b=b.withCentre(c);
  ColourGradient grad(Colour(0xff505454),b.getX(),b.getY(),dark,b.getRight(),b.getBottom(),false);g.setGradientFill(grad);g.fillEllipse(b);
  g.setColour(line);g.drawEllipse(b,1.4f);
  float a=a0+pos*(a1-a0);g.setColour(paper);g.drawLine({c.getPointOnCircumference(cap*.52f,a),c.getPointOnCircumference(cap*.87f,a)},jmax(2.f,size*.027f));
@@ -129,10 +129,10 @@ void FasvaktPanel::paint(Graphics&g){
  label(g,{26,395,268,22},String(roundToInt(align.getValue()*100))+" %",20,ink,true,Justification::centred);
  label(g,{340,151,639,32},tr("02   PHASE / SC ANALYSIS","02   FAS / SC ANALYS"),21);
  g.setColour(line);g.drawHorizontalLine(185,340.f,976.f);
- auto chart=Rectangle<int>(339,195,640,205);box(g,chart,dark);
+ auto chart=juce::Rectangle<int>(339,195,640,205);box(g,chart,dark);
  label(g,{354,201,530,31},role==fas::KickRef?tr("REFERENCE / EXACT DRY","REFERENS / EXAKT TORR"):role==fas::BassAlign?tr("PAIR / KICK + BASS","PAR / KICK + BAS"):tr("SIDECHAIN / KICK + BASS","SIDECHAIN / KICK + BAS"),17,paper);
  label(g,{354,233,128,24},tr("— BEFORE","— FÖRE"),14,Colour(0xffa1a8a4));label(g,{486,233,136,24},tr("— AFTER","— EFTER"),14,bright);label(g,{790,233,175,24},tr("MEASURED LOW SUM","UPPMÄTT LÅG SUMMA"),12,paper,true,Justification::centredRight);
- auto grid=Rectangle<float>(354,266,609,121);
+ auto grid=juce::Rectangle<float>(354,266,609,121);
  g.setColour(Colour(0xff444948));for(int i=0;i<=12;++i)g.drawVerticalLine(roundToInt(grid.getX()+grid.getWidth()*i/12),grid.getY(),grid.getBottom());
  for(int i=0;i<=4;++i)g.drawHorizontalLine(roundToInt(grid.getY()+grid.getHeight()*i/4),grid.getX(),grid.getRight());
  unsigned write=m.write.load(std::memory_order_acquire);unsigned count=std::min(write,(unsigned)fas::Meters::points);

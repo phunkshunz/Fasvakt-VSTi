@@ -24,7 +24,7 @@ const Colour screenInk{0xffede5d3};
 
 namespace tele {
 using namespace juce;
-using Rect = Rectangle<float>;
+using Rect = juce::Rectangle<float>;
 
 // Platt yta med mjuk ton och tunn kant. Används för knappar och skärmar.
 inline void metal(Graphics& g, Rect b, Colour c, float corner=3) {
