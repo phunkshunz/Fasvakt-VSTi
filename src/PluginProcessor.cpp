@@ -84,7 +84,7 @@ void FasvaktProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer&)
     const bool switched=role!=prevRole||group!=prevGroup;
     const bool jumped=timeline&&(!hadTimeline||sample!=lastEnd);
     if(switched){pair.release();engine.discontinuity();meters.clear();continuous=0;}
-    if(jumped||(!timeline&&hadTimeline)){engine.discontinuity(!switched&&pFrys->load()>.5f);continuous=0;}
+    if(jumped||(!timeline&&hadTimeline)){engine.discontinuity(!switched&&!isDemo&&pFrys->load()>.5f);continuous=0;}
     if(timeline){lastEnd=sample+n;continuous=std::min(5000000,continuous+n);}else continuous=0;
     hadTimeline=timeline;prevRole=role;prevGroup=group;
     if(role==fas::KickRef){
@@ -105,6 +105,7 @@ void FasvaktProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer&)
     s.amount=pLas->load();s.mode=jlimit(0,2,roundToInt(pOmrade->load()));s.troghet=pTroghet->load();s.outDb=pUt->load();
     s.frys=pFrys->load()>.5f;s.monoHz=pMono->load();s.maxMs=pMax->load();s.extraMs=pExtra->load();
     s.pol=jlimit(0,2,roundToInt(pPol->load()));s.hor=pHor->load()>.5f;s.compareDry=pCompare->load()>.5f;
+    if constexpr(isDemo) fas::demo::apply(s,preset.load());
     if(restorePending.exchange(false)&&s.frys){s.restoreHold=true;s.restoreMs=restoreMs.load();s.restoreFlip=restoreFlip.load();}
     for(int offset=0;offset<n;){
         int frames=std::min(n-offset,(int)bufL.size());
@@ -137,6 +138,7 @@ void FasvaktProcessor::setParam (const char* id, float value)
 
 void FasvaktProcessor::setCurrentProgram (int index)
 {
+    if constexpr(isDemo) { if(!presetAllowed(index)) return; }
     index = jlimit (0, fas::kNumPresets - 1, index);
     if (! presetAllowed (index)) return;
     preset.store (index);
@@ -156,7 +158,7 @@ void FasvaktProcessor::getStateInformation (MemoryBlock& destData)
 {
     auto state = apvts.copyState();
     state.setProperty ("preset", preset.load(), nullptr);
-    if(pFrys->load()>.5f){state.setProperty("holdDelayMs",meters.holdDelayMs.load(),nullptr);state.setProperty("holdFlip",meters.holdFlipped.load(),nullptr);}
+    if(!isDemo&&pFrys->load()>.5f){state.setProperty("holdDelayMs",meters.holdDelayMs.load(),nullptr);state.setProperty("holdFlip",meters.holdFlipped.load(),nullptr);}
     else{state.removeProperty("holdDelayMs",nullptr);state.removeProperty("holdFlip",nullptr);}
     if (auto xml = state.createXml()) copyXmlToBinary (*xml, destData);
 }
@@ -169,8 +171,15 @@ void FasvaktProcessor::setStateInformation (const void* data, int sizeInBytes)
             auto state = ValueTree::fromXml (*xml);
             preset.store (jlimit (0, fas::kNumPresets - 1, (int) state.getProperty ("preset", 0)));
             apvts.replaceState (state);
-            restoreMs.store(jlimit(0.f,15.f,(float)state.getProperty("holdDelayMs",0.f)));
-            restoreFlip.store((bool)state.getProperty("holdFlip",false));restorePending.store(state.hasProperty("holdDelayMs"));
+            if constexpr(isDemo) {
+                const int index=fas::demo::effective(preset.load(),jlimit(0,2,roundToInt(pOmrade->load())));
+                preset.store(index);const auto& p=fas::kPresets[index];
+                setParam("troghet",p.troghet);setParam("monohz",p.mono);setParam("maxms",p.maxMs);
+                setParam("extra",0);setParam("pol",(float)p.pol);setParam("frys",0);restorePending.store(false);
+            } else {
+                restoreMs.store(jlimit(0.f,15.f,(float)state.getProperty("holdDelayMs",0.f)));
+                restoreFlip.store((bool)state.getProperty("holdFlip",false));restorePending.store(state.hasProperty("holdDelayMs"));
+            }
             nollaFlag.store(true);
         }
 }

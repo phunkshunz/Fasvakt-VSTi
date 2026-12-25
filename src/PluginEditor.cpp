@@ -25,7 +25,7 @@ void FasLnF::drawRotarySlider(Graphics&g,int x,int y,int w,int h,float pos,float
 }
 void FasLnF::drawButtonBackground(Graphics&g,Button& b,const Colour&,bool over,bool down){
  auto r=b.getLocalBounds().toFloat().reduced(.6f);Colour bg=b.getToggleState()?teal:dark;
- if(over)bg=bg.brighter(.16f);if(down)bg=bg.darker(.13f);g.setColour(bg);g.fillRoundedRectangle(r,4);
+ if(over)bg=bg.brighter(.16f);if(down)bg=bg.darker(.13f);if(FasvaktProcessor::isDemo&&!b.isEnabled())bg=bg.interpolatedWith(paper,.5f);g.setColour(bg);g.fillRoundedRectangle(r,4);
  g.setColour(line);g.drawRoundedRectangle(r,4,1.2f);
 }
 void FasLnF::drawButtonText(Graphics&g,TextButton& b,bool,bool){
@@ -51,7 +51,7 @@ FasvaktPanel::FasvaktPanel(FasvaktProcessor&p,std::function<void()> change):proc
  roles[2].setTooltip(tr("Direct DAW sidechain reference; no pairing needed.","Direkt sidechain från DAW; ingen parning krävs."));
  const char* en[]={"SUB","BASS","WIDE"};const char* sv[]={"SUB","BAS","BRED"};
  const char* pe[]={"AUTO Ø","NORM","FLIP"};const char* ps[]={"AUTO Ø","NORM","VÄND"};
- for(int i=0;i<3;i++){bands[i].setButtonText(tr(en[i],sv[i]));bands[i].onClick=[this,i]{set("omrade",(float)i);};polarity[i].setButtonText(tr(pe[i],ps[i]));polarity[i].onClick=[this,i]{set("pol",(float)i);};}
+ for(int i=0;i<3;i++){bands[i].setButtonText(tr(en[i],sv[i]));bands[i].onClick=[this,i]{if constexpr(FasvaktProcessor::isDemo) proc.setCurrentProgram(fas::demo::effective(proc.getCurrentProgram(),i));else set("omrade",(float)i);};polarity[i].setButtonText(tr(pe[i],ps[i]));polarity[i].onClick=[this,i]{set("pol",(float)i);};}
  setup(align,"las",.6);align.setTooltip(tr("Low-band correction depth. Zero is exact dry.","Korrigeringsdjup för botten. Noll är exakt torrt."));
  const char* ids[]={"monohz","maxms","extra","troghet","ut"};double defaults[]={0,12,0,1.5,0};
  for(int i=0;i<5;i++)setup(fine[i],ids[i],defaults[i]);
@@ -69,6 +69,11 @@ FasvaktPanel::FasvaktPanel(FasvaktProcessor&p,std::function<void()> change):proc
  compare.setTooltip(tr("A = exact dry. B = corrected signal. Does not erase learned settings.","A = exakt torrsignal. B = rättad signal. Behåller inlärning."));
  audition.setButtonText(tr("AUDITION LOW BAND","LYSSNA BOTTEN"));audition.setClickingTogglesState(true);buttons.push_back(std::make_unique<BA>(proc.apvts,"hor",audition));
  audition.setTooltip(tr("Listen only to the corrected channel low band, never mixed kick reference.","Lyssna enbart på den rättade kanalens botten, aldrig referenskicken."));
+ if constexpr(FasvaktProcessor::isDemo){
+  for(int i=0;i<4;++i)fine[i].setTooltip(tr("PRO: selected preset controls this value.","PRO: valt preset styr värdet."));
+  for(auto& b:polarity)b.setTooltip(tr("PRO: selected preset controls polarity.","PRO: valt preset styr polaritet."));
+  hold.setTooltip(tr("PRO: Hold is unlocked in full version.","PRO: Frys låses upp i fullversion."));
+ }
  setSize(W,H);update();startTimerHz(24);
 }
 String FasvaktPanel::presetName(int i)const{
@@ -89,11 +94,18 @@ void FasvaktPanel::update(){
  const int role=roundToInt(proc.apvts.getRawParameterValue("role")->load()),band=roundToInt(proc.apvts.getRawParameterValue("omrade")->load()),pol=roundToInt(proc.apvts.getRawParameterValue("pol")->load());
  for(int i=0;i<3;++i){roles[i].setToggleState(role==i,dontSendNotification);bands[i].setToggleState(band==i,dontSendNotification);polarity[i].setToggleState(pol==i,dontSendNotification);}
  learn.setToggleState(!hold.getToggleState(),dontSendNotification);
- int p=proc.getCurrentProgram();preset.setButtonText(String(band==0?"SUB":band==1?tr("BASS","BAS"):tr("WIDE","BRED"))+" / "+presetName(p));
+ int p=proc.getCurrentProgram();if constexpr(FasvaktProcessor::isDemo)p=fas::demo::effective(p,band);preset.setButtonText(String(band==0?"SUB":band==1?tr("BASS","BAS"):tr("WIDE","BRED"))+" / "+presetName(p));
  const bool correcting=role!=fas::KickRef;
  for(auto&b:bands)b.setEnabled(correcting);for(auto&b:polarity)b.setEnabled(correcting);
  align.setEnabled(correcting);for(auto&s:fine)s.setEnabled(correcting);
  for(auto*b:{&learn,&hold,&reset,&compare,&audition})b->setEnabled(correcting);
+ if constexpr(FasvaktProcessor::isDemo){
+  const auto& recipe=fas::kPresets[fas::demo::effective(proc.getCurrentProgram(),band)];
+  const double v[]={recipe.mono,recipe.maxMs,0,recipe.troghet};
+  for(int i=0;i<4;++i){fine[i].setEnabled(false);fine[i].setValue(v[i],dontSendNotification);}
+  for(int i=0;i<3;++i){polarity[i].setEnabled(false);polarity[i].setToggleState(recipe.pol==i,dontSendNotification);}
+  hold.setEnabled(false);hold.setToggleState(false,dontSendNotification);learn.setToggleState(true,dontSendNotification);
+ }
  group.setEnabled(role!=fas::Sidechain);
 }
 void FasvaktPanel::resized(){
@@ -109,7 +121,7 @@ void FasvaktPanel::resized(){
 }
 void FasvaktPanel::paint(Graphics&g){
  g.fillAll(dark);box(g,{8,8,984,62},paper);box(g,{8,78,984,56},panel);box(g,{8,143,308,366},panel);box(g,{325,143,667,366},panel);box(g,{8,518,984,232},panel);
- label(g,{25,13,255,52},"FASVAKT",38,teal,true);label(g,{279,16,285,45},"MASKINHALLEN  /  1.4.0",20,ink,true);
+ label(g,{25,13,255,52},"FASVAKT",38,teal,true);label(g,{279,16,285,45},FasvaktProcessor::isDemo?"DEMO / 1.4.0 · 6/12":"MASKINHALLEN  /  1.4.0",20,ink,true);
  label(g,{20,89,55,33},tr("ROLE","ROLL"),15);label(g,{496,89,60,33},tr("GROUP","GRUPP"),15);
  const int role=roundToInt(proc.apvts.getRawParameterValue("role")->load()),state=proc.pairState.load();
  String link;Colour lc=teal;
@@ -146,7 +158,7 @@ void FasvaktPanel::paint(Graphics&g){
  label(g,{667,409,154,29},tr("SHIFT","FLYTT")+String(" ")+String(m.delayMs.load(),1)+" ms",15);
  label(g,{825,409,153,29},String(m.gainDb.load()>=0?"+":"")+String(m.gainDb.load(),1)+" dB",16,teal,true,Justification::centredRight);
  label(g,{341,462,64,35},tr("BAND","BAND"),14);
- label(g,{23,525,934,34},tr("03   FINE CONTROL","03   FINJUSTERING"),21);g.setColour(line);g.drawHorizontalLine(561,22.f,977.f);
+ label(g,{23,525,934,34},FasvaktProcessor::isDemo?tr("03   FINE CONTROL • PRO LOCKED","03   FINJUSTERING • PRO LÅST"):tr("03   FINE CONTROL","03   FINJUSTERING"),21);g.setColour(line);g.drawHorizontalLine(561,22.f,977.f);
  String names[]={tr("MONO","MONO"),tr("MAX SHIFT","MAX FLYTT"),tr("OFFSET","OFFSET"),tr("RESPONSE","SVARSTID"),tr("OUTPUT","UT")};
  for(int i=0;i<5;++i){label(g,{13+i*142,565,130,22},names[i],16,ink,true,Justification::centred);String val=i==0?(fine[i].getValue()<20?tr("OFF","AV"):String(roundToInt(fine[i].getValue()))+" Hz"):i==1||i==2?String(fine[i].getValue(),1)+" ms":i==3?String(fine[i].getValue(),2)+" s":String(fine[i].getValue(),1)+" dB";label(g,{13+i*142,687,130,38},val,16,ink,true,Justification::centred);}
  auto dbText=[](float v){return v<-85?String("-- dB"):String(v,1)+" dB";};

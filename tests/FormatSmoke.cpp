@@ -1,4 +1,7 @@
 #include <iostream>
+#ifndef FASVAKT_DEMO
+#define FASVAKT_DEMO 0
+#endif
 #include <string>
 #include <clap/clap.h>
 #include <clap/ext/gui.h>
@@ -17,7 +20,7 @@ int main(int argc,char**argv){
  #endif
  std::string format=argv[1];int ok=0;
  if(format=="CLAP"){auto* e=static_cast<const clap_plugin_entry_t*>(sym("clap_entry"));if(!e||!e->init(argv[2]))return 3;
- auto* f=static_cast<const clap_plugin_factory_t*>(e->get_factory(CLAP_PLUGIN_FACTORY_ID));if(f&&f->get_plugin_count(f)>0){auto* d=f->get_plugin_descriptor(f,0);ok=d&&std::string(d->id)=="com.phunkshunz.fasvakt"&&std::string(d->version)=="1.4.0"&&d->vendor&&std::string(d->vendor)=="Phunkshunz Audio";
+ auto* f=static_cast<const clap_plugin_factory_t*>(e->get_factory(CLAP_PLUGIN_FACTORY_ID));if(f&&f->get_plugin_count(f)>0){auto* d=f->get_plugin_descriptor(f,0);ok=d&&std::string(d->id)==(FASVAKT_DEMO?"com.phunkshunz.fasvaktdemo":"com.phunkshunz.fasvakt")&&std::string(d->version)=="1.4.0"&&d->vendor&&std::string(d->vendor)=="Phunkshunz Audio";
  if(d&&d->vendor)std::cout<<"CLAP vendor: "<<d->vendor<<"\n";
  if(ok){clap_host_t host{CLAP_VERSION,nullptr,"FASVAKT geometry host","Maskinhallen","https://phunkshunzaudio.se","1.0",[](const clap_host_t*,const char*)->const void*{return nullptr;},[](const clap_host_t*){},[](const clap_host_t*){},[](const clap_host_t*){}};
  const auto* pl=f->create_plugin(f,&host,d->id);if(!pl)return 6;if(!pl->init(pl)){pl->destroy(pl);return 7;}

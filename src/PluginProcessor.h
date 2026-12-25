@@ -2,6 +2,7 @@
 
 #include <juce_audio_utils/juce_audio_utils.h>
 #include "Presets.h"
+#include "DemoPolicy.h"
 #include "SkopData.h"
 #include "PairLink.h"
 #include "Licens.h"
@@ -20,9 +21,7 @@ public:
     static bool presetAllowed (int i)
     {
         if (! isDemo) return true;
-        if (i < 0 || i >= fas::kNumPresets) return false;
-        int rank = 0; for (int k = 0; k < i; ++k) if (fas::kPresets[k].mode == fas::kPresets[i].mode) ++rank;
-        return rank < 2;
+        return fas::demo::allowed(i);
     }
     ~FasvaktProcessor() override = default;
 
